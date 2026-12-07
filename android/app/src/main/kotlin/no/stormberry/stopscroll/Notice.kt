@@ -36,14 +36,15 @@ enum class NoticeKind(val baseMs: Long) {
     fun durationMs(recommended: (Long) -> Long): Long = maxOf(baseMs, recommended(baseMs))
 }
 
-data class NoticeRequest(val kind: NoticeKind, val name: String)
+/** A message to show; [liftDp] is the app's `noticeLiftDp` (rules schema 4, 0.0.5): how much higher it sits. */
+data class NoticeRequest(val kind: NoticeKind, val name: String, val liftDp: Int = 0)
 
 object Notices {
     /** The message a ladder step shows, or null: step 1 of a run, and a failure that paused the app. */
     fun forStep(app: AppRules, step: LadderStep): NoticeRequest? =
         when (step) {
-            is LadderStep.Press -> if (step.startsRun) NoticeRequest(NoticeKind.CLOSED, app.feedName) else null
-            is LadderStep.Failed -> if (step.paused) NoticeRequest(NoticeKind.PAUSED, app.name) else null
+            is LadderStep.Press -> if (step.startsRun) NoticeRequest(NoticeKind.CLOSED, app.feedName, app.noticeLiftDp) else null
+            is LadderStep.Failed -> if (step.paused) NoticeRequest(NoticeKind.PAUSED, app.name, app.noticeLiftDp) else null
             LadderStep.Nothing, LadderStep.Closed -> null
         }
 }
@@ -117,6 +118,13 @@ object NoticeStyle {
 
     /** Above the navigation bar (NoticeWindow adds the bar's height itself, P1 of 0.0.3), about where a Toast sits. */
     const val BOTTOM_GAP_DP = 48
+
+    /**
+     * The card's distance from the bottom of the screen, in px: the navigation bar, then
+     * [BOTTOM_GAP_DP] plus the app's lift (0.0.5, D2: YouTube Music's mini player sits right above
+     * its tab bar, so there the card goes 84 dp higher and the song title and artist stay readable).
+     */
+    fun bottomOffsetPx(navBarPx: Int, density: Float, liftDp: Int): Int = navBarPx + ((BOTTOM_GAP_DP + liftDp) * density + 0.5f).toInt()
 
     /** The gap kept on each side, and the widest the card gets on a large screen. */
     const val SIDE_MARGIN_DP = 24

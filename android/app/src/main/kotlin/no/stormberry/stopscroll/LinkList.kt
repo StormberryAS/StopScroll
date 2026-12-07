@@ -37,7 +37,8 @@ object LinkList {
      * screen content. [packageName] is the running app's own (Context.packageName), so the Play
      * edition reports no.stormberry.stopscroll.play; it is never written here. [apps] is each watched
      * app's name and installed version (null: not installed), in the rules' order: one line each
-     * (0.0.4: YouTube, Instagram, X and YouTube Music; 0.0.3 had the first three, 0.0.2 YouTube and
+     * (0.0.5: YouTube, YouTube Music, Instagram and X, ORDER-1; 0.0.4 had the same four in the order
+     * YouTube, Instagram, X, YouTube Music; 0.0.3 had YouTube, Instagram and X, 0.0.2 YouTube and
      * Instagram, 0.0.1 the one YouTube line).
      */
     fun email(versionName: String, versionCode: Long, packageName: String, androidRelease: String, apps: List<Pair<String, String?>>): String {

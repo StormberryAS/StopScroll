@@ -26,17 +26,17 @@ const ytmusic = {
 };
 const base = {
   consentGiven: false, consentDate: null, serviceEnabled: false, serviceRunning: false, sdk: 36, installedFromFile: false,
-  returnedFromSettings: false, appVersion: '0.0.4', rulesVersion: '2026-10-31.2', disclosureVersion: DISCLOSURE_VERSION, apps: [youtube, instagram, x, ytmusic],
+  returnedFromSettings: false, appVersion: '0.0.5', rulesVersion: '2026-12-07.1', disclosureVersion: DISCLOSURE_VERSION, apps: [youtube, ytmusic, instagram, x],
 };
 const agreed = <T extends object>(a: T): T & { agreed: true } => ({ ...a, agreed: true });
-/** Every app agreed to: a fresh 0.0.4 install after "I agree". */
-const allAgreed = { consentGiven: true, consentDate: '2026-10-31', apps: [agreed(youtube), agreed(instagram), agreed(x), agreed(ytmusic)] };
+/** Every app agreed to: a fresh 0.0.5 install after "I agree", or the 0.0.4 to 0.0.5 update. The rules' order (ORDER-1). */
+const allAgreed = { consentGiven: true, consentDate: '2026-12-07', apps: [agreed(youtube), agreed(ytmusic), agreed(instagram), agreed(x)] };
 /** The 0.0.2 to 0.0.3 update, as 0.0.3 saw it (three apps): YouTube and Instagram agreed, X waiting. */
 const upgraded = { consentGiven: true, consentDate: '2026-10-30', apps: [agreed(youtube), agreed(instagram), x] };
-/** The 0.0.3 to 0.0.4 update: YouTube, Instagram and X agreed, YouTube Music waiting. */
-const from003 = { consentGiven: true, consentDate: '2026-10-31', apps: [agreed(youtube), agreed(instagram), agreed(x), ytmusic] };
-/** The 0.0.2 to 0.0.4 update: YouTube and Instagram agreed, X and YouTube Music waiting. */
-const from002 = { consentGiven: true, consentDate: '2026-10-30', apps: [agreed(youtube), agreed(instagram), x, ytmusic] };
+/** The 0.0.3 to 0.0.5 update: YouTube, Instagram and X agreed, YouTube Music waiting (rows in the rules' order). */
+const from003 = { consentGiven: true, consentDate: '2026-10-31', apps: [agreed(youtube), ytmusic, agreed(instagram), agreed(x)] };
+/** The 0.0.2 to 0.0.5 update: YouTube and Instagram agreed, YouTube Music and X waiting. */
+const from002 = { consentGiven: true, consentDate: '2026-10-30', apps: [agreed(youtube), ytmusic, agreed(instagram), x] };
 const state = (over: Record<string, unknown> = {}): State => {
   const s = parseState({ ...base, ...over });
   assert.ok(s, 'a valid state');
@@ -103,7 +103,7 @@ test('per-app consent: after the 0.0.2 update YouTube and Instagram stay agreed,
   assert.throws(() => andList([]));
 });
 
-test('per-app consent: after the 0.0.3 update YouTube, Instagram and X stay agreed, YouTube Music waits (CONSENT-4)', () => {
+test('per-app consent: after the 0.0.3 update YouTube, Instagram and X stay agreed, YouTube Music waits (CONSENT-4, CONSENT-5)', () => {
   const s = state({ ...from003, serviceEnabled: true });
   assert.equal(screenFor(s, { disclosureOpen: false }), 'home', 'no intro and no new agreement for the three apps');
   assert.equal(screenFor(s, { disclosureOpen: true }), 'disclosure');
@@ -113,19 +113,24 @@ test('per-app consent: after the 0.0.3 update YouTube, Instagram and X stay agre
     body: 'StopScroll does not watch YouTube Music until you read the updated disclosure and agree. The apps you agreed to before keep working as they are.',
     button: 'Read and agree',
   });
-  // "Read and agree" opens the disclosure that names all four apps.
-  assert.match(disclosure(s).paragraphs.map((p) => p.body).join(' '), /Only while you are in the YouTube, Instagram, X or YouTube Music app\./);
+  // "Read and agree" opens the disclosure that names all four apps, in the ORDER-1 order.
+  assert.match(disclosure(s).paragraphs.map((p) => p.body).join(' '), /Only while you are in the YouTube, YouTube Music, Instagram or X app\./);
   const rows = appRows(s);
-  assert.deepEqual(rows.map((r) => [r.name, r.waiting]), [['YouTube', false], ['Instagram', false], ['X', false], ['YouTube Music', true], ['Facebook', false], ['Snapchat', false]]);
-  assert.equal(rows[3]?.note, 'Waiting for your agreement: StopScroll does not watch YouTube Music yet.');
+  assert.deepEqual(rows.map((r) => [r.name, r.waiting]), [['YouTube', false], ['YouTube Music', true], ['Instagram', false], ['X', false], ['Facebook', false], ['Snapchat', false]]);
+  assert.equal(rows[1]?.note, 'Waiting for your agreement: StopScroll does not watch YouTube Music yet.');
   // YouTube Music waiting with Always block does not make StopScroll "on".
-  const allOff = state({ ...from003, serviceEnabled: true, apps: [{ ...agreed(youtube), mode: 'off' }, { ...agreed(instagram), mode: 'off' }, { ...agreed(x), mode: 'off' }, ytmusic] });
+  const allOff = state({ ...from003, serviceEnabled: true, apps: [{ ...agreed(youtube), mode: 'off' }, ytmusic, { ...agreed(instagram), mode: 'off' }, { ...agreed(x), mode: 'off' }] });
   assert.equal(statusLine(allOff), 'StopScroll is on, but every app is set to Off.');
-  // From 0.0.2: X and YouTube Music wait together.
+  // From 0.0.2: YouTube Music and X wait together, named in the rules' order.
   const two = state({ ...from002, serviceEnabled: true });
-  assert.deepEqual(pendingApps(two).map((a) => a.name), ['X', 'YouTube Music']);
-  assert.equal(pendingCard(two)?.title, 'StopScroll now works with X and YouTube Music too.');
-  assert.equal(pendingCard(two)?.body, 'StopScroll does not watch X and YouTube Music until you read the updated disclosure and agree. The apps you agreed to before keep working as they are.');
+  assert.deepEqual(pendingApps(two).map((a) => a.name), ['YouTube Music', 'X']);
+  assert.equal(pendingCard(two)?.title, 'StopScroll now works with YouTube Music and X too.');
+  assert.equal(pendingCard(two)?.body, 'StopScroll does not watch YouTube Music and X until you read the updated disclosure and agree. The apps you agreed to before keep working as they are.');
+  // From 0.0.4 (every app agreed, DISCLOSURE_VERSION still 2): nothing waits and no card shows.
+  const from004 = state({ ...allAgreed, consentDate: '2026-10-31', serviceEnabled: true });
+  assert.equal(screenFor(from004, { disclosureOpen: false }), 'home');
+  assert.deepEqual(pendingApps(from004), []);
+  assert.equal(pendingCard(from004), null);
   // From 0.0.1 (no agreement that counts): the intro, as on a fresh install, and nothing pending.
   assert.equal(screenFor(state({ serviceEnabled: true }), { disclosureOpen: false }), 'intro');
   assert.equal(pendingCard(state()), null);
@@ -144,48 +149,49 @@ test('the Advanced Protection line shows on Android 17 and later while the servi
   assert.equal(showAdvancedProtection(state({ sdk: 37, serviceRunning: true })), false);
 });
 
-test('the app list: YouTube, Instagram, X and YouTube Music selectable; Facebook and Snapchat coming soon, not selectable', () => {
+test('the app list: YouTube, YouTube Music, Instagram and X selectable; Facebook and Snapchat coming soon, not selectable', () => {
   const rows = appRows(state({ ...allAgreed }));
-  assert.deepEqual(rows.map((r) => r.name), ['YouTube', 'Instagram', 'X', 'YouTube Music', 'Facebook', 'Snapchat']);
+  assert.deepEqual(rows.map((r) => r.name), ['YouTube', 'YouTube Music', 'Instagram', 'X', 'Facebook', 'Snapchat']);
   assert.equal(rows[0]?.app?.package, 'com.google.android.youtube');
-  assert.equal(rows[1]?.app?.package, 'com.instagram.android');
-  assert.equal(rows[2]?.app?.package, 'com.twitter.android');
-  assert.equal(rows[2]?.app?.mode, 'always', 'X is Always block once agreed (spec 6.6)');
-  assert.equal(rows[2]?.waiting, false);
-  assert.equal(rows[1]?.note, 'Instagram 453.0.0.57.79 is installed.');
-  assert.equal(rows[2]?.note, 'X 12.38.1-prod.01 is installed.');
-  assert.equal(rows[3]?.app?.package, 'com.google.android.apps.youtube.music');
-  assert.equal(rows[3]?.app?.mode, 'always', 'YouTube Music is Always block once agreed (spec 6.6)');
-  assert.equal(rows[3]?.note, 'YouTube Music 9.43.51 is installed.');
+  assert.equal(rows[1]?.app?.package, 'com.google.android.apps.youtube.music');
+  assert.equal(rows[2]?.app?.package, 'com.instagram.android');
+  assert.equal(rows[3]?.app?.package, 'com.twitter.android');
+  assert.equal(rows[3]?.app?.mode, 'always', 'X is Always block once agreed (spec 6.6)');
+  assert.equal(rows[3]?.waiting, false);
+  assert.equal(rows[2]?.note, 'Instagram 453.0.0.57.79 is installed.');
+  assert.equal(rows[3]?.note, 'X 12.38.1-prod.01 is installed.');
+  assert.equal(rows[1]?.app?.mode, 'always', 'YouTube Music is Always block once agreed (spec 6.6)');
+  assert.equal(rows[1]?.note, 'YouTube Music 9.43.51 is installed.');
   for (const r of rows.slice(4)) {
     assert.equal(r.app, null, `${r.name} is not selectable`);
     assert.equal(r.note, 'Coming soon');
   }
   assert.deepEqual(COMING_SOON.map((c) => c.key), ['facebook', 'snapchat']);
-  assert.match(appRows(state({ ...allAgreed, apps: [agreed(youtube), agreed(instagram), { ...agreed(x), installed: false, versionName: null }, agreed(ytmusic)] }))[2]?.note ?? '', /^X is not installed on this phone, so there is nothing to close\.$/);
-  assert.equal(appRows(state({ ...allAgreed, apps: [agreed(youtube), agreed(instagram), agreed(x), { ...agreed(ytmusic), installed: false, versionName: null }] }))[3]?.note, 'YouTube Music is not installed on this phone, so there is nothing to close.');
+  assert.match(appRows(state({ ...allAgreed, apps: [agreed(youtube), agreed(ytmusic), agreed(instagram), { ...agreed(x), installed: false, versionName: null }] }))[3]?.note ?? '', /^X is not installed on this phone, so there is nothing to close\.$/);
+  assert.equal(appRows(state({ ...allAgreed, apps: [agreed(youtube), { ...agreed(ytmusic), installed: false, versionName: null }, agreed(instagram), agreed(x)] }))[1]?.note, 'YouTube Music is not installed on this phone, so there is nothing to close.');
   // An app the rules cover is never listed twice, and is never a coming-soon row.
   for (const key of ['instagram', 'x', 'ytmusic']) {
     assert.equal(rows.filter((r) => r.key === key).length, 1);
     assert.ok(!COMING_SOON.some((c) => c.key === key));
   }
   // Off for one app leaves the others on: the status line says on.
-  assert.equal(statusLine(state({ ...allAgreed, serviceEnabled: true, apps: [{ ...agreed(youtube), mode: 'off' }, agreed(instagram), agreed(x), agreed(ytmusic)] })), 'StopScroll is on.');
+  assert.equal(statusLine(state({ ...allAgreed, serviceEnabled: true, apps: [{ ...agreed(youtube), mode: 'off' }, agreed(ytmusic), agreed(instagram), agreed(x)] })), 'StopScroll is on.');
 });
 
 test('the disclosure names exactly the apps this build watches, and no Facebook sentence', () => {
   const d = disclosure(state());
   const all = d.paragraphs.map((p) => `${p.lead ?? ''} ${p.body}`).join(' ');
   assert.equal(d.title, 'StopScroll needs Accessibility access');
-  assert.match(all, /Only while you are in the YouTube, Instagram, X or YouTube Music app\./);
-  assert.match(all, /whether a short-video feed is open: the Shorts or Reels player, X\u2019s full-screen video viewer or YouTube Music\u2019s Samples\./);
+  assert.match(all, /Only while you are in the YouTube, YouTube Music, Instagram or X app\./);
+  assert.match(all, /whether a short-video feed is open: the Shorts player, YouTube Music\u2019s Samples, the Reels player or X\u2019s full-screen video viewer\./);
   assert.match(all, /If a later version adds an app, StopScroll does not watch it until you agree again\./);
   assert.doesNotMatch(all, /Facebook|Snapchat|LinkedIn/);
-  assert.equal(DISCLOSURE_VERSION, 2, 'adding X or YouTube Music does not bump it (UPG-2, CONSENT-4): a 0.0.3 agreement still counts for YouTube, Instagram and X; a 0.0.1 one still does not');
+  assert.equal(DISCLOSURE_VERSION, 2, 'adding X or YouTube Music does not bump it (UPG-2, CONSENT-4), nor does the 0.0.5 reorder and the "in the versions that have one" wording (CONSENT-5): a 0.0.4 agreement counts for all four apps, a 0.0.3 one for YouTube, Instagram and X; a 0.0.1 one still does not');
   assert.deepEqual(d.paragraphs.map((p) => p.lead), [null, 'What it looks at.', 'What it does.', 'What it keeps.', 'Other apps.', null]);
   assert.equal(appList(['YouTube', 'Instagram']), 'the YouTube or Instagram app');
   assert.equal(appList(['YouTube', 'Instagram', 'X']), 'the YouTube, Instagram or X app');
   assert.equal(appList(['YouTube', 'Instagram', 'X', 'YouTube Music']), 'the YouTube, Instagram, X or YouTube Music app');
+  assert.equal(appList(['YouTube', 'YouTube Music', 'Instagram', 'X']), 'the YouTube, YouTube Music, Instagram or X app');
   assert.equal(appList(['YouTube', 'Instagram', 'Facebook']), 'the YouTube, Instagram or Facebook app');
   assert.throws(() => appList([]));
 });
@@ -194,7 +200,7 @@ test('status line, dates and health line', () => {
   assert.equal(statusLine(state()), 'StopScroll is not on yet.');
   assert.match(statusLine(state({ ...allAgreed })), /Accessibility settings/);
   assert.equal(statusLine(state({ ...allAgreed, serviceEnabled: true })), 'StopScroll is on.');
-  assert.match(statusLine(state({ ...allAgreed, serviceEnabled: true, apps: [{ ...agreed(youtube), mode: 'off' }, { ...agreed(instagram), mode: 'off' }, { ...agreed(x), mode: 'off' }, { ...agreed(ytmusic), mode: 'off' }] })), /set to Off/);
+  assert.match(statusLine(state({ ...allAgreed, serviceEnabled: true, apps: [{ ...agreed(youtube), mode: 'off' }, { ...agreed(ytmusic), mode: 'off' }, { ...agreed(instagram), mode: 'off' }, { ...agreed(x), mode: 'off' }] })), /set to Off/);
   assert.equal(longDate('2026-10-29'), '29 October 2026');
   assert.equal(longDate('2026-13-01'), '2026-13-01');
   assert.equal(healthLine(state().apps[0]!), 'No feed closed yet.');

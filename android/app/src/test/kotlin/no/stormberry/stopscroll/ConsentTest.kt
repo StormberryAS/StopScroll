@@ -7,8 +7,9 @@ import org.junit.Test
 
 /**
  * Consent gating, per app (UPG-2, 0.0.3): inert until an agreement, and an agreement counts for the
- * apps it named. A 0.0.3 agreement keeps YouTube, Instagram and X and YouTube Music waits (0.0.4,
- * CONSENT-4); a 0.0.2 agreement keeps YouTube and Instagram, and X and YouTube Music wait; a 0.0.1
+ * apps it named. A 0.0.4 agreement keeps all four (0.0.5, CONSENT-5: the same apps in the ORDER-1
+ * order); a 0.0.3 agreement keeps YouTube, Instagram and X and YouTube Music waits (0.0.4,
+ * CONSENT-4); a 0.0.2 agreement keeps YouTube and Instagram, and YouTube Music and X wait; a 0.0.1
  * agreement counts for nothing.
  */
 class ConsentTest {
@@ -16,11 +17,22 @@ class ConsentTest {
     private val ig = "com.instagram.android"
     private val x = "com.twitter.android"
     private val ytm = "com.google.android.apps.youtube.music"
-    private val watched = listOf(yt, ig, x, ytm)
+    private val watched = listOf(yt, ytm, ig, x)
 
     @Test fun theWatchedAppsAreTheRulesFour() {
         assertEquals(watched, Repo.rules.packages)
-        assertEquals("adding YouTube Music does not bump it (CONSENT-4)", 2, Consent.DISCLOSURE_VERSION)
+        assertEquals("adding YouTube Music does not bump it (CONSENT-4), nor does the 0.0.5 reorder (CONSENT-5)", 2, Consent.DISCLOSURE_VERSION)
+    }
+
+    @Test fun theUpdateFrom004KeepsAllFourAndNothingWaits() {
+        // What 0.0.4 stored after "I agree" (version 2, its four apps in its own order).
+        val stored = SettingsModel.fromJson("""{"v":1,"consent":{"date":"2026-10-31","version":2,"apps":["$yt","$ig","$x","$ytm"]},"modes":{},"stats":{}}""")
+        val agreed = Consent.agreedApps(stored.consent, watched)
+        assertEquals("all four, in the rules' order", watched, agreed)
+        val plan = ServiceConfig.plan(watched, stored.modesFor(watched), agreed)
+        assertTrue(plan.active)
+        assertEquals(watched, plan.packages)
+        for (pkg in watched) assertTrue(pkg, ServiceConfig.mayRead(plan, pkg))
     }
 
     @Test fun theUpdateFrom003KeepsYouTubeInstagramAndXAndYouTubeMusicWaits() {

@@ -10,7 +10,10 @@ package no.stormberry.stopscroll
  * the service receives nothing from it (while blocking is active the app is left out of the runtime
  * packageNames; otherwise the event types are 0 and the service receives no events at all). So 0.0.2 to 0.0.3 keeps YouTube and Instagram
  * blocking, and X waits; 0.0.3 to 0.0.4 keeps YouTube, Instagram and X blocking, and YouTube Music
- * waits (CONSENT-4: 0.0.4 adds one sentence about YouTube Music only, so no version bump).
+ * waits (CONSENT-4: 0.0.4 adds one sentence about YouTube Music only, so no version bump); 0.0.4 to
+ * 0.0.5 keeps all four and nothing waits (CONSENT-5: 0.0.5 lists the same apps and feeds in the order
+ * YouTube, YouTube Music, Instagram, X, and says "on a Samples tab, in the versions that have one";
+ * what it reads, does and keeps is unchanged, so no version bump).
  *
  * DISCLOSURE_VERSION: bump it only when what the disclosure says about apps already agreed to changes
  * (what it reads, does or keeps, or the "Other apps" rule). Adding an app does not bump it: the

@@ -27,12 +27,13 @@
         tools:node="remove" />
 
     <!-- The installed versions of the watched apps, for the health line and the report email (spec
-         6.8). Exactly the packages of rules/screen-rules.json, no QUERY_ALL_PACKAGES. -->
+         6.8). Exactly the packages of rules/screen-rules.json, in its order (ORDER-1, 0.0.5), no
+         QUERY_ALL_PACKAGES. -->
     <queries>
         <package android:name="com.google.android.youtube" />
+        <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.instagram.android" />
         <package android:name="com.twitter.android" />
-        <package android:name="com.google.android.apps.youtube.music" />
     </queries>
 
     <!-- NO BACKUP: allowBackup false, and both rule files exclude everything as well, because

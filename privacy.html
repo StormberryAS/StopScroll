@@ -17,12 +17,15 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- StopScroll 0.0.4 (YouTube, Instagram, X and YouTube Music), 31 October 2026; the sections "The
-       apps it watches", "What it looks at" and "What it presses" and the footer's permission line are
-       the 0.0.4 texts of DESIGN.md (2026-10-31), final when written ("Where StopScroll comes from" is
-       0.0.3's; 0.0.2's texts were approved by Marcos on 30 October 2026). The website's own privacy
-       page (stormberry.as/privacy.html) carries a StopScroll section that must say the same before
-       0.0.4 ships. The section "Your rights" and the
+  <!-- StopScroll 0.0.5 (YouTube, YouTube Music, Instagram and X), 7 December 2026: the sections "The
+       apps it watches", "What it looks at" and "What it presses" list the apps and feeds in the
+       ORDER-1 order, YouTube Music's paragraph comes before Instagram's and X's and no longer says
+       every version has a Samples tab or a Samples link, and "What it presses" says "on a Samples
+       tab, in the versions that have one" (DESIGN-005.md, final when written). They were the 0.0.4
+       texts of DESIGN.md (2026-10-31); the footer's permission line is still 0.0.4's ("Where
+       StopScroll comes from" is 0.0.3's; 0.0.2's texts were approved by Marcos on 30 October 2026).
+       The website's own privacy page (stormberry.as/privacy.html) carries a StopScroll section that
+       gets the same changes once 0.0.5 is on Zapstore (WEBSITE-005.md). The section "Your rights" and the
        date line were added on 31 October 2026, approved by Marcos that day ("StopScroll should have
        date and datatilsynet"); the sentence is the one UsernameGenerator's privacy page carries, as
        plain text because the app opens only the links in LinkList. -->
@@ -38,20 +41,20 @@
     </section>
     <section class="card">
       <h2>The apps it watches</h2>
-      <p>This version watches four apps: YouTube, Instagram, X and YouTube Music. Facebook and Snapchat appear in StopScroll&rsquo;s list as coming soon. StopScroll does not watch them yet, and its code receives nothing from them.</p>
+      <p>This version watches four apps: YouTube, YouTube Music, Instagram and X. Facebook and Snapchat appear in StopScroll&rsquo;s list as coming soon. StopScroll does not watch them yet, and its code receives nothing from them.</p>
       <p>When a new version adds an app, StopScroll does not watch that app until you have read the updated disclosure and agreed. Until then its code receives nothing from it. The apps you agreed to before keep working as they are.</p>
     </section>
     <section class="card">
       <h2>What it looks at</h2>
-      <p>StopScroll uses Android&rsquo;s Accessibility Service, and only while you are in the YouTube, Instagram, X or YouTube Music app. It reads the names and positions of the parts of the screen to see whether a short-video feed is open: the Shorts or Reels player, X&rsquo;s full-screen video viewer or YouTube Music&rsquo;s Samples. It does not read the words on your screen: not your messages, captions, passwords or anything you type.</p>
+      <p>StopScroll uses Android&rsquo;s Accessibility Service, and only while you are in the YouTube, YouTube Music, Instagram or X app. It reads the names and positions of the parts of the screen to see whether a short-video feed is open: the Shorts player, YouTube Music&rsquo;s Samples, the Reels player or X&rsquo;s full-screen video viewer. It does not read the words on your screen: not your messages, captions, passwords or anything you type.</p>
+      <p>In YouTube Music, the feed is Samples, short video clips of songs where you swipe up for the next one. StopScroll closes it from the Samples button on album and artist pages, and, in the versions that still have them, on the Samples tab and from a link. Songs, albums, playlists, music videos, the player, its queue and its lyrics stay open, and so does the full player when you open it from a Sample.</p>
       <p>In Instagram, a Reel someone sends you in a message is closed too, like any other Reel. The chat itself, Stories, the home feed and profiles stay open.</p>
       <p>In X, the feed is the full-screen video viewer, where you swipe up for the next video. X opens it when you tap a video in the timeline, a post, search or a profile, so StopScroll closes it there too, and a video you open full screen from a message closes too if X shows it in that viewer. Videos still play in the timeline and in posts, and a post with several photos or videos opens in X&rsquo;s gallery, which stays open.</p>
-      <p>In YouTube Music, the feed is Samples, the short video clips of songs where you swipe up for the next one. StopScroll closes it on the Samples tab, from the Samples button on an album or artist page, and from a link. Songs, albums, playlists, music videos, the player, its queue and its lyrics stay open, and so does the full player when you open it from a Sample.</p>
       <p>Each time it checks the screen, it first reads which app is in front. If that is not an app it watches, it stops there and reads nothing else.</p>
     </section>
     <section class="card">
       <h2>What it presses</h2>
-      <p>Back, twice if needed. If that does not leave the feed, one tab in the same app where there is one, then Home. In YouTube Music the app&rsquo;s Home tab comes first, because on the Samples tab Back would close YouTube Music and leave your music paused (when the Home tab is already selected, Back comes first); Back, the tab again and Home follow only if needed. Nothing else.</p>
+      <p>Back, twice if needed. If that does not leave the feed, one tab in the same app where there is one, then Home. In YouTube Music the app&rsquo;s Home tab comes first, because on a Samples tab, in the versions that have one, Back would close YouTube Music and leave your music paused (when the Home tab is already selected, Back comes first); Back, the tab again and Home follow only if needed. Nothing else.</p>
     </section>
     <section class="card">
       <h2>What it keeps</h2>
@@ -73,7 +76,7 @@
     <section class="card">
       <h2>Your rights</h2>
       <p>Your data protection rights, and how to complain to Datatilsynet (the Norwegian Data Protection Authority), are set out at stormberry.as/privacy.</p>
-      <p class="muted">Last updated: 31 October 2026</p>
+      <p class="muted">Last updated: 7 December 2026</p>
       <p><a href="index.html">Back to StopScroll</a></p>
     </section>
   </main>

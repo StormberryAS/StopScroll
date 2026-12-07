@@ -112,7 +112,7 @@ export function pendingApps(state: State): AppInfo[] {
   return state.consentGiven ? state.apps.filter((a) => !a.agreed) : [];
 }
 
-/** "YouTube Music", "X and YouTube Music", "X, Facebook and Snapchat". */
+/** "YouTube Music", "YouTube Music and X", "X, Facebook and Snapchat". */
 export function andList(names: readonly string[]): string {
   if (names.length === 0) throw new Error('no app named');
   if (names.length === 1) return names[0] as string;
@@ -162,8 +162,8 @@ export const COMING_SOON: readonly { readonly key: string; readonly name: string
 ];
 
 /**
- * The apps the settings list shows: every app the rules cover (YouTube, Instagram, X and YouTube
- * Music since 0.0.4), then the coming-soon apps the rules do not cover yet, disabled. A watched app the user has
+ * The apps the settings list shows: every app the rules cover, in the rules' order (YouTube, YouTube
+ * Music, Instagram and X since 0.0.5, ORDER-1), then the coming-soon apps the rules do not cover yet, disabled. A watched app the user has
  * not agreed to (while others are) shows the waiting note and no mode buttons.
  */
 export function appRows(state: State): AppRow[] {
@@ -183,7 +183,7 @@ export function appRows(state: State): AppRow[] {
   return rows;
 }
 
-/** "the YouTube app", "the YouTube or Instagram app", "the YouTube, Instagram, X or YouTube Music app". */
+/** "the YouTube app", "the YouTube or Instagram app", "the YouTube, YouTube Music, Instagram or X app". */
 export function appList(names: readonly string[]): string {
   if (names.length === 0) throw new Error('no app named');
   if (names.length === 1) return `the ${names[0]} app`;

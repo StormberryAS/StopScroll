@@ -40,7 +40,7 @@ class NoticeTest {
         assertEquals("StopScroll closed YouTube Music Samples", words(Notices.forStep(ytMusic, step)!!))
         // In YouTube Music the run starts with the tab (0.0.4), or with Back when the tab is missing: the same message once.
         val tabStart = LadderStep.Press(LeaveAction.OTHER_TAB, 700, startsRun = true)
-        assertEquals(NoticeRequest(NoticeKind.CLOSED, "YouTube Music Samples"), Notices.forStep(ytMusic, tabStart))
+        assertEquals(NoticeRequest(NoticeKind.CLOSED, "YouTube Music Samples", liftDp = 84), Notices.forStep(ytMusic, tabStart))
     }
 
     @Test fun theLoopGuardsPauseShowsThePauseMessageWithTheAppName() {
@@ -166,6 +166,39 @@ class NoticeTest {
         assertTrue(contrast(NoticeStyle.LIGHT.outline, 0xFFFFFFFF.toInt()) >= 3.0)
         assertTrue(contrast(NoticeStyle.DARK.outline, 0xFF000000.toInt()) >= 3.0)
         assertTrue(NoticeStyle.TEXT_SP >= 14f)
+    }
+
+    // D2 (0.0.5): in YouTube Music the card covered the lower half of the mini player's title and artist
+    // (DEVICE-PASS2 T7, 1080 x 2410 at density 2.625: card [155,2120][925,2221], mini player [0,2042][1080,2221]).
+    @Test fun inYouTubeMusicTheMessageSitsAboveTheMiniPlayer() {
+        assertEquals(0, youTube.noticeLiftDp)
+        assertEquals(84, ytMusic.noticeLiftDp)
+        assertEquals(0, instagram.noticeLiftDp)
+        assertEquals(0, x.noticeLiftDp)
+        // Both messages carry the app's lift.
+        val start = LadderStep.Press(LeaveAction.OTHER_TAB, LeaveLadder.RECHECK_MS, startsRun = true)
+        assertEquals(84, Notices.forStep(ytMusic, start)!!.liftDp)
+        assertEquals(84, Notices.forStep(ytMusic, LadderStep.Failed(paused = true))!!.liftDp)
+        assertEquals(0, Notices.forStep(youTube, start)!!.liftDp)
+        assertEquals(0, Notices.forStep(x, LadderStep.Failed(paused = true))!!.liftDp)
+        // The frames on the phone of the 0.0.4 pass: the bottom stays where it was without a lift
+        // (2410 - 189 = 2221, the top of the tab bar) ...
+        assertEquals(189, NoticeStyle.bottomOffsetPx(63, 2.625f, 0))
+        // ... and with YouTube Music's lift the card ends at 2000, above the mini player.
+        val lifted = NoticeStyle.bottomOffsetPx(63, 2.625f, ytMusic.noticeLiftDp)
+        assertEquals(410, lifted)
+        val miniPlayer = Fixture("tests/fixtures/ytmusic/ytmusic-explore-miniplayer-1.xml").allNodes.first { it.id == "player_page" }
+        val miniTopPx = Math.round(miniPlayer.top * 2410).toInt()
+        assertEquals(2042, miniTopPx)
+        assertTrue("card bottom ${2410 - lifted} above the mini player top $miniTopPx", 2410 - lifted < miniTopPx)
+        // LIFT-RULE (DESIGN-005 D-005-3): at least 8 dp (21 px) between the card's bottom and the mini
+        // player's top, at the default and the largest font. Phone pass 2026-12-07, YouTube Music 9.47.52,
+        // 1080 x 2410, density 2.625, navigation bar 63 px: mini player top 2042 at font scale 1.0 and
+        // 2022 at 2.0 (the tab bar grows). The largest font sets the lift: 84 is the smallest that leaves
+        // 21 px there (83 leaves 19).
+        val gapPx = Math.ceil(8 * 2.625).toInt()
+        for (top in listOf(2042, 2022)) assertTrue("mini player top $top", top - (2410 - lifted) >= gapPx)
+        assertTrue(2022 - (2410 - NoticeStyle.bottomOffsetPx(63, 2.625f, 83)) < gapPx)
     }
 
     @Test fun theCardKeepsItsMarginsAndStaysNarrowOnALargeScreen() {

@@ -63,22 +63,22 @@ class BridgeTest {
 
     /** The report email (Marcos, 2026-10-29): exactly these lines, versions and the package name only. */
     @Test fun theReportEmailIsExactlyTheApprovedOne() {
-        val mail = LinkList.email("0.0.4", 1004, "no.stormberry.stopscroll.play", "17", listOf("YouTube" to "21.42.36", "Instagram" to "453.0.0.57.79", "X" to "12.38.1-prod.01", "YouTube Music" to "9.43.51"))
+        val mail = LinkList.email("0.0.5", 1005, "no.stormberry.stopscroll.play", "17", listOf("YouTube" to "21.42.36", "YouTube Music" to "9.43.51", "Instagram" to "453.0.0.57.79", "X" to "12.38.1-prod.01"))
         val (to, query) = mail.removePrefix("mailto:").split("?", limit = 2)
         assertEquals("info@stormberry.as", to)
         val params = query.split("&").associate { val (k, v) = it.split("=", limit = 2); k to java.net.URLDecoder.decode(v, "UTF-8") }
         assertEquals(setOf("subject", "body"), params.keys)
-        assertEquals("StopScroll 0.0.4: missed a feed or blocked a normal video", params["subject"])
+        assertEquals("StopScroll 0.0.5: missed a feed or blocked a normal video", params["subject"])
         assertEquals(
-            "Which app:\nWhat happened:\n\nStopScroll 0.0.4 (1004)\nno.stormberry.stopscroll.play\nAndroid 17\nYouTube 21.42.36\nInstagram 453.0.0.57.79\nX 12.38.1-prod.01\nYouTube Music 9.43.51",
+            "Which app:\nWhat happened:\n\nStopScroll 0.0.5 (1005)\nno.stormberry.stopscroll.play\nAndroid 17\nYouTube 21.42.36\nYouTube Music 9.43.51\nInstagram 453.0.0.57.79\nX 12.38.1-prod.01",
             params["body"],
         )
         // Spaces are %20, never "+", so every mail app shows them as spaces.
         assertEquals(false, mail.contains("+"))
-        val none = LinkList.email("0.0.4", 4, "no.stormberry.stopscroll", "16", listOf("YouTube" to null, "Instagram" to null, "X" to null, "YouTube Music" to null))
-        assertEquals(true, java.net.URLDecoder.decode(none, "UTF-8").endsWith("\nno.stormberry.stopscroll\nAndroid 16\nYouTube not installed\nInstagram not installed\nX not installed\nYouTube Music not installed"))
-        // The rules' app names, in the rules' order, are the lines MainActivity passes.
-        assertEquals(listOf("YouTube", "Instagram", "X", "YouTube Music"), Repo.rules.apps.map { it.name })
+        val none = LinkList.email("0.0.5", 5, "no.stormberry.stopscroll", "16", listOf("YouTube" to null, "YouTube Music" to null, "Instagram" to null, "X" to null))
+        assertEquals(true, java.net.URLDecoder.decode(none, "UTF-8").endsWith("\nno.stormberry.stopscroll\nAndroid 16\nYouTube not installed\nYouTube Music not installed\nInstagram not installed\nX not installed"))
+        // The rules' app names, in the rules' order (ORDER-1 since 0.0.5), are the lines MainActivity passes.
+        assertEquals(listOf("YouTube", "YouTube Music", "Instagram", "X"), Repo.rules.apps.map { it.name })
     }
 
     @Test fun navigationLetsOnlyTheAppsOwnPagesAndTheFixedLinksThrough() {

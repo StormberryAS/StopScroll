@@ -11,12 +11,18 @@
 // 0.0.4 (31 October 2026) watches YouTube Music too (Marcos: YouTube Music next, likely the easiest;
 // decided in DESIGN.md of 2026-10-31) and shortens the coming-soon list to Facebook and Snapchat
 // (LINKEDIN-1). Every text it changed says "0.0.4".
+// 0.0.5 (7 December 2026) is fixes only (Marcos, 2026-12-07): the apps in the order YouTube, YouTube Music,
+// Instagram, X (ORDER-1), YouTube Music's texts after YouTube Music 9.47 (no promise that every version
+// has a Samples tab or a Samples link) and the D4 sentence (no promise that you always stay in YouTube
+// Music). Every text it changed says "0.0.5"; final when written, 7 December 2026 (DESIGN-005.md).
 // tests/copy.test.ts checks the house style of every string here.
 
 /**
  * Bump only when what the disclosure says about apps already agreed to changes. Adding an app does
  * not bump it: the consent's app list decides per app (UPG-2). Equals Consent.DISCLOSURE_VERSION in Kotlin.
  * 0.0.4 adds YouTube Music and one sentence about it only, so no bump (CONSENT-4).
+ * 0.0.5 lists the same apps and the same four feeds in the ORDER-1 order and says "on a Samples tab, in
+ * the versions that have one": what it reads, does and keeps is unchanged, so no bump (CONSENT-5).
  */
 export const DISCLOSURE_VERSION = 2;
 
@@ -33,13 +39,14 @@ export const text = {
 
   // Intro (explainer, spec 6.7 step 1). From spec 12.1, narrowed to the watched apps. The first
   // paragraph is 0.0.2, approved 2026-10-30 (DM-1 at its default: a Reel sent in a message is closed
-  // too), with X added in 0.0.3 and YouTube Music in 0.0.4; the second paragraph is 0.0.3 (X-VIEW-1 a);
-  // the third is 0.0.4 (YTM-VIEW-1 a, YTM-LEAVE-1 a).
+  // too), with X added in 0.0.3 and YouTube Music in 0.0.4, in the ORDER-1 order since 0.0.5; the second
+  // paragraph is 0.0.4 (YTM-VIEW-1 a, YTM-LEAVE-1 a), reworded in 0.0.5 (YTM-TEXT-5, the D4 sentence) and
+  // moved before X's (ORDER-1); the third is 0.0.3 (X-VIEW-1 a).
   introTitle: 'What StopScroll does',
   introBody: [
-    'StopScroll closes the endless short-video feeds in the YouTube, Instagram, X and YouTube Music apps and leaves the rest of each app working. When the Shorts or Reels player opens, StopScroll presses Back for you. Search, subscriptions, normal videos, Stories, messages and profiles keep working. A Reel someone sends you in a message is closed too.',
+    'StopScroll closes the endless short-video feeds in the YouTube, YouTube Music, Instagram and X apps and leaves the rest of each app working. When the Shorts or Reels player opens, StopScroll presses Back for you. Search, subscriptions, normal videos, Stories, messages and profiles keep working. A Reel someone sends you in a message is closed too.',
+    'In YouTube Music, the feed is Samples, short video clips of songs where you swipe up for the next one. StopScroll closes it from the Samples button on album and artist pages, and, in the versions that still have them, on the Samples tab and from a link. It leaves Samples by pressing the app’s Home tab, or Back when the Home tab is already selected. In most cases you stay in YouTube Music and your music can carry on. If you opened Samples from a link, Back can take you to the app the link came from. Songs, albums, playlists, music videos and the player keep working.',
     'In X, the feed is the full-screen video viewer, where you swipe up for the next video. X opens it when you tap a video in the timeline, a post, search or a profile, so StopScroll closes it there too. Videos still play in the timeline, in posts and in search.',
-    'In YouTube Music, the feed is Samples, the short video clips of songs where you swipe up for the next one. StopScroll closes it on the Samples tab, from the Samples button on an album or artist page, and from a link. It leaves Samples by pressing the app’s Home tab, or Back when the Home tab is already selected, so you stay in YouTube Music and the music you were playing can carry on. Songs, albums, playlists, music videos and the player keep working.',
     'No ads, no account, no server calls. StopScroll has no internet permission at all, so it never contacts a server, ours or anyone else’s.',
     'StopScroll is not an accessibility tool and not parental control: you can turn it off at any time.',
   ],
@@ -56,17 +63,21 @@ export const text = {
   // short-video feed" with X's viewer named, and the sentence on apps a later version adds (UPG-2).
   // 0.0.4: YouTube Music's Samples joins the list of feeds, and "What it does" keeps its 0.0.3
   // sentences word for word and adds one sentence about YouTube Music only (CONSENT-4: no bump;
-  // tests/copy.test.ts pins the version 2 sentences, and changing them needs a bump).
+  // tests/copy.test.ts pins the version 2 sentences, and changing what they say needs a bump).
+  // 0.0.5 (CONSENT-5): the apps and the four feeds in the ORDER-1 order ("the Shorts player, YouTube
+  // Music’s Samples, the Reels player or X’s full-screen video viewer", the same four feeds), and the
+  // YouTube Music sentence says "on a Samples tab, in the versions that have one" (YouTube Music 9.47
+  // has none). The same reads, presses and keeps: no bump, and Marcos's ORDER-1 ruling of 2026-11-01.
   disclosureTitle: 'StopScroll needs Accessibility access',
   disclosure: (apps: string): { lead: string | null; body: string }[] => [
     { lead: null, body: 'To find the short-video feeds, StopScroll uses Android’s Accessibility Service.' },
     {
       lead: 'What it looks at.',
-      body: `Only while you are in ${apps}. It reads the names and positions of the parts of the screen to see whether a short-video feed is open: the Shorts or Reels player, X’s full-screen video viewer or YouTube Music’s Samples. It does not read the words on your screen: not your messages, captions, passwords or anything you type.`,
+      body: `Only while you are in ${apps}. It reads the names and positions of the parts of the screen to see whether a short-video feed is open: the Shorts player, YouTube Music’s Samples, the Reels player or X’s full-screen video viewer. It does not read the words on your screen: not your messages, captions, passwords or anything you type.`,
     },
     {
       lead: 'What it does.',
-      body: 'When a feed you chose to block opens, StopScroll presses Back for you, twice if needed. If that does not leave the feed, it presses one tab in the same app where there is one, then Home. In YouTube Music it presses the app’s Home tab first, because on the Samples tab Back would close YouTube Music and leave your music paused (when the Home tab is already selected, it presses Back first); Back, the tab again and Home follow only if needed. It presses nothing else.',
+      body: 'When a feed you chose to block opens, StopScroll presses Back for you, twice if needed. If that does not leave the feed, it presses one tab in the same app where there is one, then Home. In YouTube Music it presses the app’s Home tab first, because on a Samples tab, in the versions that have one, Back would close YouTube Music and leave your music paused (when the Home tab is already selected, it presses Back first); Back, the tab again and Home follow only if needed. It presses nothing else.',
     },
     {
       lead: 'What it keeps.',
@@ -156,7 +167,7 @@ export const text = {
 
   // A version added an app the user has not agreed to yet (per-app consent, UPG-2, 0.0.3). The card
   // shows at the top of the setup and home screens; "Read and agree" opens the full disclosure,
-  // which names every watched app. [names] is "YouTube Music", "X and YouTube Music", "X, Facebook and Snapchat".
+  // which names every watched app. [names] is "YouTube Music", "YouTube Music and X", "X, Facebook and Snapchat".
   pendingTitle: (names: string): string => `StopScroll now works with ${names} too.`,
   pendingBody: (names: string): string =>
     `StopScroll does not watch ${names} until you read the updated disclosure and agree. The apps you agreed to before keep working as they are.`,

@@ -22,9 +22,9 @@ const versionName = /^\s*versionName = "([^"]+)"$/m.exec(gradle)?.[1];
 /** A store text without its DRAFT line (the line goes when Marcos approves the text). */
 const store = (f: string): string => read(`${FASTLANE}/${f}`).replace(DRAFT, '').replace(/\n$/, '');
 
-test('version 0.0.4, versionCode 4, below the Play offset; Play is 1000 plus it', () => {
-  assert.equal(versionName, '0.0.4');
-  assert.equal(versionCode, 4);
+test('version 0.0.5, versionCode 5, below the Play offset; Play is 1000 plus it', () => {
+  assert.equal(versionName, '0.0.5');
+  assert.equal(versionCode, 5);
   assert.ok(versionCode < 1000);
   assert.match(gradle, /val PLAY_VERSION_CODE_OFFSET = 1000\n/);
   assert.match(gradle, /applicationId = if \(playBuild\) "no\.stormberry\.stopscroll\.play" else "no\.stormberry\.stopscroll"/);
@@ -32,8 +32,10 @@ test('version 0.0.4, versionCode 4, below the Play offset; Play is 1000 plus it'
   assert.match(read('README.md'), /\| `android-v0\.0\.2` \| 2 \| 0\.0\.2 \| 1002 \(built, never uploaded\) \|/);
   assert.match(read('README.md'), /\| `android-v0\.0\.3` \| 3 \| 0\.0\.3 \| 1003 \(never uploaded\) \|/);
   assert.match(read('README.md'), /\| `android-v0\.0\.4` \| 4 \| 0\.0\.4 \| 1004 \|/);
-  for (const v of ['sha256sum -c stopscroll-v0.0.4.apk.sha256', 'git checkout android-v0.0.4', 'gh attestation verify stopscroll-v0.0.4.apk']) assert.ok(read('README.md').includes(v), v);
-  assert.match(workflow, /gh attestation verify stopscroll-v0\.0\.4\.apk/);
+  assert.match(read('README.md'), /\| `android-v0\.0\.5` \| 5 \| 0\.0\.5 \| 1005 \|/);
+  for (const v of ['sha256sum -c stopscroll-v0.0.5.apk.sha256', 'git checkout android-v0.0.5', 'gh attestation verify stopscroll-v0.0.5.apk', '/path/to/stopscroll-v0.0.5.apk']) assert.ok(read('README.md').includes(v), v);
+  assert.doesNotMatch(read('README.md'), /stopscroll-v0\.0\.4\.apk|checkout android-v0\.0\.4/, 'no verify line names the previous release');
+  assert.match(workflow, /gh attestation verify stopscroll-v0\.0\.5\.apk/);
 });
 
 test('the workflow bundles exactly the build\'s include list, plus the bridge script', () => {
@@ -104,9 +106,10 @@ test('store texts: within the limits, no dashes, the title is the name alone', (
   assert.doesNotMatch(all, /reproducible/i, 'not claimed before a release matched');
 });
 
-const WATCHED = ['com.google.android.youtube', 'com.instagram.android', 'com.twitter.android', 'com.google.android.apps.youtube.music'];
+// ORDER-1 (Marcos, 2026-11-01; applied in 0.0.5): YouTube, YouTube Music, Instagram, X everywhere.
+const WATCHED = ['com.google.android.youtube', 'com.google.android.apps.youtube.music', 'com.instagram.android', 'com.twitter.android'];
 
-test('the watched list is exactly YouTube, Instagram, X and YouTube Music, everywhere: service, queries, rules and the release check', () => {
+test('the watched list is exactly YouTube, YouTube Music, Instagram and X, in that order, everywhere: service, queries, rules and the release check', () => {
   const svc = read('android/app/src/main/res/xml/accessibility_service_config.xml').replace(/<!--[\s\S]*?-->/g, '');
   const manifest = read('android/app/src/main/AndroidManifest.xml').replace(/<!--[\s\S]*?-->/g, '');
   const rules = JSON.parse(read('rules/screen-rules.json')) as { apps: { package: string }[] };
@@ -167,21 +170,98 @@ test('the release note of 0.0.4 names YouTube Music, how it leaves Samples and t
   assert.match(note, /It leaves Samples inside the app, so your music can carry on\./);
   assert.match(note, /YouTube Music waits until you open StopScroll and agree; the apps you agreed to before keep working\./);
   assert.match(note, /Facebook and Snapchat stay coming soon\./);
-  assert.equal(store('full_description.txt').length, 3898);
-  // The Home tab is pressed only while it is not the selected tab (TabPick "first"): the texts say so.
-  assert.match(store('full_description.txt'), /It leaves Samples by pressing the app's Home tab, or Back when the Home tab is already selected, so you stay in YouTube Music/);
-  assert.match(store('full_description.txt'), /In YouTube Music the app's Home tab comes first \(or Back, when the Home tab is already selected\), then Back, the tab again and Home only if needed\./);
-  assert.match(store('full_description.txt'), /This version works with YouTube, Instagram, X and YouTube Music\./);
   assert.match(read('CHANGELOG.md'), /^## 0\.0\.4 \(versionCode 4\)\n\nStopScroll now closes YouTube Music's Samples too/m);
   assert.ok(read('CHANGELOG.md').indexOf('## 0.0.4') < read('CHANGELOG.md').indexOf('## 0.0.3'), 'newest first');
 });
 
-// SCHEMA-3 (0.0.4): the rules file is schema 3, and the one surface that leaves with its tab first is
-// YouTube Music's Samples, which has a tab to press.
-test('the rules: schema 3, rulesVersion of the day, YouTube Music leaves with its tab first and the others as before', () => {
-  type Surface = { id: string; otherTab?: { parentId: string; child: string }; leave?: string };
-  const rules = JSON.parse(read('rules/screen-rules.json')) as { schema: number; rulesVersion: string; date: string; apps: { id: string; package: string; name: string; feedName: string; surfaces: Surface[] }[] };
-  assert.equal(rules.schema, 3);
+// 0.0.5 (fixes only). The release note goes to GitHub Releases, Zapstore and Google Play, where users of
+// any earlier version update straight to it: "nothing new to agree to" holds only for 0.0.4, so it says so.
+test('the release note of 0.0.5 says fixes only and names the update it means, under 500 characters', () => {
+  const note = store('changelogs/5.txt');
+  assert.equal(note.length, 491);
+  assert.match(note, /^StopScroll 0\.0\.5 brings fixes only\./);
+  // The condition reads as one event, never as "StopScroll waits 30 seconds" (review 0.0.5, S1).
+  assert.match(note, /In YouTube, when Shorts shows as YouTube opens, or after its screen has not changed for 30 seconds, StopScroll looks again 1\.2 seconds later before it closes Shorts, so a screen shown only for a moment is left alone\./);
+  assert.match(note, /In YouTube Music, the message sits above the mini player, and the texts no longer say every version has a Samples tab\./);
+  assert.match(note, /Coming from 0\.0\.4\? Nothing new to agree to\./);
+  assert.doesNotMatch(note, /^Nothing new to agree to|\. Nothing new to agree to/m, 'never without the version it holds for');
+  const changelog = read('CHANGELOG.md');
+  assert.match(changelog, /^## 0\.0\.5 \(versionCode 5\)\n\nStopScroll 0\.0\.5 brings fixes only and adds nothing new\./m);
+  assert.ok(changelog.indexOf('## 0.0.5') < changelog.indexOf('## 0.0.4'), 'newest first');
+  // O2 was seen on screen once (1 November 2026); on 31 October 2026 a close was only counted.
+  assert.match(changelog, /on 31 October 2026 one close was counted in the same way when YouTube opened from the launcher, with no record of the screen\./);
+  assert.match(changelog, /The cause is not proven; this is a guard\./);
+  // The true close bound (review 0.0.5, finding 1): ARRIVAL_MS + CONFIRM_MS, never "by 2 seconds".
+  for (const [where, t] of [['CHANGELOG 0.0.5', changelog.slice(0, changelog.indexOf('## 0.0.4'))], ['README.md', read('README.md')]] as [string, string][]) {
+    assert.match(t, /So a real Shorts screen is closed at the latest about 3\.2 seconds into the visit, even if YouTube sends no further change/, where);
+    assert.doesNotMatch(t, /closed by then even if YouTube sends no further change/, where);
+  }
+});
+
+// STORE-5 (0.0.5): one store description for both stores (PARITY-3), with at least 20 characters spare.
+test('the 0.0.5 store description: the apps in the ORDER-1 order, the YouTube Music paragraph second, 20 characters spare', () => {
+  const full = store('full_description.txt');
+  assert.equal(full.length, 3971);
+  assert.ok(full.length <= 3980, 'at least 20 characters spare under Play\'s 4,000');
+  assert.match(full, /^StopScroll closes the endless short-video feeds in the YouTube, YouTube Music, Instagram and X apps on your Android phone/);
+  const paras = full.split('\n\n');
+  assert.match(paras[1] ?? '', /^In YouTube Music, the feed is Samples, short video clips of songs/);
+  assert.match(paras[2] ?? '', /^In X, the feed is the full-screen video viewer/);
+  assert.match(full, /StopScroll closes it from the Samples button on album and artist pages, and, in the versions that still have them, on the Samples tab and from a link\./);
+  assert.match(full, /In most cases you stay in YouTube Music and your music can carry on\. If you opened Samples from a link, Back can take you to the app the link came from\./);
+  // The Home tab is pressed only while it is not the selected tab (TabPick "first"): the texts say so.
+  assert.match(full, /It leaves Samples by pressing the app's Home tab, or Back when the Home tab is already selected\./);
+  assert.match(full, /In YouTube Music the app's Home tab comes first \(or Back, when the Home tab is already selected\), then Back, the tab again and Home only if needed\./);
+  assert.match(full, /This version works with YouTube, YouTube Music, Instagram and X\./);
+  assert.match(full, /- It watches only the YouTube, YouTube Music, Instagram and X apps\./);
+  assert.match(full, /When YouTube, YouTube Music, Instagram or X changes its screens/);
+  // The limit sentence covers the arrival gate's wait in YouTube (review 0.0.5, S2).
+  assert.match(full, /What it cannot do: up to a few seconds of a feed can get through before it closes\./);
+  assert.match(full, /^No ads, no account, no server calls\. StopScroll has no internet permission at all, so it never contacts a server, ours or anyone else's\.$/m);
+});
+
+// The D4 sentence and YTM-TEXT-5 (0.0.5): no text promises that you always stay in YouTube Music (a Samples
+// link with no page under it leaves the app, D4), or that every version has a Samples tab (YouTube Music
+// 9.47 showed none on 7 December 2026). Published records stay as published: changelogs 1 to 4 and the
+// CHANGELOG sections before 0.0.5 are not checked.
+test('no text promises that you always stay in YouTube Music, or that every version has the Samples tab', () => {
+  const changelog = read('CHANGELOG.md');
+  const current = changelog.slice(0, changelog.indexOf('## 0.0.4'));
+  const texts: [string, string][] = [
+    ['ts/core/copy.ts', read('ts/core/copy.ts')], ['core/copy.js', read('core/copy.js')], ['privacy.html', read('privacy.html')],
+    ['README.md', read('README.md')], ['zapstore.yaml', read('zapstore.yaml').replace(/\n {2}/g, ' ')],
+    ['full_description.txt', store('full_description.txt')], ['changelogs/5.txt', store('changelogs/5.txt')], ['CHANGELOG 0.0.5', current],
+  ];
+  for (const [where, t] of texts) {
+    assert.doesNotMatch(t, /so you stay in YouTube Music/, where);
+    assert.doesNotMatch(t, /closes it on the Samples tab, from the Samples button/, where);
+    assert.doesNotMatch(t, /on the Samples tab Back would close/, where);
+    assert.doesNotMatch(t, /on the Samples tab Back closes/, where);
+  }
+  // The D4 sentence in the README holds only where a Samples link still opens Samples (review 0.0.5, M1).
+  assert.match(read('README.md'), /In the versions where a Samples link still opens Samples, a link opened while Home is the selected tab, or while YouTube Music is closed, has no page under it/);
+  assert.doesNotMatch(read('README.md'), /\. A Samples link opened while Home is the selected tab/);
+});
+
+// SCHEMA-3 (0.0.4): the one surface that leaves with its tab first is YouTube Music's Samples, which has a
+// tab to press. SCHEMA-4 (0.0.5): two optional keys, confirmOnArrival (YouTube's Shorts only, O2) and
+// noticeLiftDp (YouTube Music only, D2), and the apps in the ORDER-1 order.
+test('the rules: schema 4, rulesVersion of the day, YouTube Music leaves with its tab first, only YouTube confirms, only YouTube Music lifts', () => {
+  type Surface = { id: string; otherTab?: { parentId: string; child: string }; leave?: string; confirmOnArrival?: boolean };
+  type Verified = { appVersionName: string; date: string; how: string };
+  const rules = JSON.parse(read('rules/screen-rules.json')) as { schema: number; rulesVersion: string; date: string; apps: { id: string; package: string; name: string; feedName: string; noticeLiftDp?: number; surfaces: Surface[]; verifiedOn: Verified[] }[] };
+  assert.equal(rules.schema, 4);
+  assert.deepEqual(rules.apps.map((a) => a.id), ['youtube', 'ytmusic', 'instagram', 'x']);
+  assert.deepEqual(rules.apps.flatMap((a) => a.surfaces.map((s) => [a.id, s.id, s.confirmOnArrival])), [['youtube', 'shorts', true], ['ytmusic', 'samples', undefined], ['instagram', 'reels', undefined], ['x', 'video-viewer', undefined]]);
+  assert.deepEqual(rules.apps.map((a) => [a.id, a.noticeLiftDp]), [['youtube', undefined], ['ytmusic', 84], ['instagram', undefined], ['x', undefined]]);
+  // The phone check of 7 December 2026 is a second record per app; the first records stay.
+  for (const a of rules.apps) {
+    assert.equal(a.verifiedOn.length, 2, a.id);
+    assert.equal(a.verifiedOn[1]?.date, '2026-12-07', a.id);
+    assert.match(a.verifiedOn[1]?.how ?? '', /^a phone check with a view-ID watcher, no new captures/, a.id);
+  }
+  // On 9.47 only the Samples button could be checked: the record says so, so it never reads as a check of the whole surface.
+  assert.match(rules.apps.find((a) => a.id === 'ytmusic')?.verifiedOn[1]?.how ?? '', /this version showed no Samples tab, and its Samples link opened Home$/);
   assert.match(rules.rulesVersion, /^\d{4}-\d{2}-\d{2}\.\d+$/);
   assert.ok(rules.rulesVersion.startsWith(`${rules.date}.`));
   const ytm = rules.apps.find((a) => a.id === 'ytmusic');
@@ -192,13 +272,13 @@ test('the rules: schema 3, rulesVersion of the day, YouTube Music leaves with it
   // YouTube Music's selected tab is not clickable, so its tab is "first" (Home, and none while Home is the
   // selected tab); YouTube and Instagram keep "firstClickable" (review of 31 October 2026, defect 1).
   assert.deepEqual(ytm?.surfaces[0]?.otherTab, { parentId: 'pivot_bar', child: 'first' });
-  assert.deepEqual(rules.apps.flatMap((a) => a.surfaces.map((s) => [a.id, s.otherTab?.child ?? null])), [['youtube', 'firstClickable'], ['instagram', 'firstClickable'], ['x', null], ['ytmusic', 'first']]);
+  assert.deepEqual(rules.apps.flatMap((a) => a.surfaces.map((s) => [a.id, s.otherTab?.child ?? null])), [['youtube', 'firstClickable'], ['ytmusic', 'first'], ['instagram', 'firstClickable'], ['x', null]]);
 });
 
 // No text claims more than the rules cover (review of 31 October 2026, defect 3): Samples is closed on the
 // Samples tab, from an album's or artist's Samples button and from a link; never "wherever it opens".
 test('no text says the feed is closed wherever it opens', () => {
-  for (const p of ['ts/core/copy.ts', 'privacy.html', 'README.md', 'CHANGELOG.md', 'zapstore.yaml', `${FASTLANE}/full_description.txt`, `${FASTLANE}/changelogs/4.txt`]) {
+  for (const p of ['ts/core/copy.ts', 'privacy.html', 'README.md', 'CHANGELOG.md', 'zapstore.yaml', `${FASTLANE}/full_description.txt`, `${FASTLANE}/changelogs/4.txt`, `${FASTLANE}/changelogs/5.txt`]) {
     assert.doesNotMatch(read(p).replace(/\n {2}/g, ' '), /wherever it opens/, p);
   }
 });
@@ -215,6 +295,22 @@ test('the store screenshots are not the 0.0.3 ones', () => {
   for (const [name, sha] of Object.entries(old003)) {
     const got = createHash('sha256').update(readFileSync(join(ROOT, `${FASTLANE}/images/phoneScreenshots/${name}`))).digest('hex');
     assert.notEqual(got, sha, `${name} is still the 0.0.3 screenshot: retake it (SHOT-4)`);
+  }
+});
+
+// SHOT-5 (0.0.5): the 0.0.4 screenshots show the old app order and the old YouTube Music and "What it looks
+// at" texts. The test fails while any of them is still in place, so a release cannot ship them by mistake.
+// The retake needs an emulator (the 0.0.4 way), which the implementation step of 7 December 2026 did not
+// run: this test fails until the retake, by design.
+test('the store screenshots are not the 0.0.4 ones', () => {
+  const old004: Record<string, string> = {
+    '01-what-it-does.png': '8919cac15091d35f03f621c7402b2a4d2ca28b08452087cc01de57330e41824b',
+    '02-disclosure.png': 'eda88517accc9413c2a5207e6e6ba1332344bcca99ec7e126fec2c512ac3aa76',
+    '03-apps.png': '07a94c21914083fa2fecf126c0beb7817a94d77a952c5585e8bc27cca195f7aa',
+  };
+  for (const [name, sha] of Object.entries(old004)) {
+    const got = createHash('sha256').update(readFileSync(join(ROOT, `${FASTLANE}/images/phoneScreenshots/${name}`))).digest('hex');
+    assert.notEqual(got, sha, `${name} is still the 0.0.4 screenshot: retake it (SHOT-5)`);
   }
 });
 

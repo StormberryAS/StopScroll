@@ -23,6 +23,11 @@ import android.view.accessibility.AccessibilityEvent
  *   - when the feed is open, runs the leave ladder (LeaveLadder) in the order the surface's rule
  *     names: Back, Back, the tab or Home, Home (X's viewer has no tab bar, so there it is Back,
  *     Back, Home); in YouTube Music's Samples the tab first: the tab, Back, the tab, Home (0.0.4);
+ *   - for a surface whose rule says `"confirmOnArrival": true` (YouTube's Shorts, 0.0.5, O2), a feed
+ *     seen in the first 2 s of a visit is looked at again 1.2 s later before anything is pressed (and,
+ *     when that look comes inside the 2 s and finds nothing, once more just after them), so a screen
+ *     the app shows only for a moment while it opens is left alone and a real feed is still closed,
+ *     at the latest 3.2 s into the visit (ArrivalGate);
  *   - shows a short on-screen message saying why the screen changed (Notice.kt, NoticeWindow: its own
  *     Accessibility overlay window, because Android drops a Toast from an app without notifications,
  *     decision D2), and counts what it did (Settings).
@@ -38,6 +43,9 @@ class FeedService : AccessibilityService() {
     private val throttle = CheckThrottle(SystemClock::uptimeMillis)
     private var pendingCheck: Runnable? = null
     private var pendingRecheck: Runnable? = null
+    private val arrivals = ArrivalGate(SystemClock::uptimeMillis)
+    private var pendingConfirm: Runnable? = null
+    private var pendingClosingLook: Runnable? = null
     private val notice = NoticeWindow(this, main)
     private val onSettings: () -> Unit = { applyPlan() }
     private val screenOff = object : BroadcastReceiver() {
@@ -81,7 +89,9 @@ class FeedService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val p = plan ?: return
-        if (!ServiceConfig.mayRead(p, event.packageName?.toString())) return
+        val from = event.packageName?.toString()
+        if (!ServiceConfig.mayRead(p, from)) return
+        if (from != null) arrivals.onEvent(from)
         val delay = throttle.delayFor(event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) ?: return
         pendingCheck?.let { main.removeCallbacks(it) }
         val r = Runnable {
@@ -119,7 +129,51 @@ class FeedService : AccessibilityService() {
         val ladder = ladders.getOrPut(pkg) { LeaveLadder(SystemClock::elapsedRealtime) }
         // The run keeps its own surface: its leave order and its tab.
         val surface = verdict.app.surface(verdict.surfaceId)
+        if (arrivals.firstLook(surface.confirmOnArrival, ladder.isRunning(), pkg) == ArrivalGate.FirstLook.CONFIRM) {
+            scheduleConfirm(verdict.app)
+            return
+        }
         perform(verdict.app, surface, ladder, ladder.onFeedSeen(surface.leave))
+    }
+
+    /**
+     * A feed seen at the start of a visit (ArrivalGate): look again [ArrivalGate.CONFIRM_MS] later, with
+     * the same rules and the same window check, and start the ladder only if the feed is still there.
+     * The first deadline stays, so a burst of content changes can never push the look out. When that
+     * look finds nothing while the visit's window is still open, one closing look runs just after it.
+     */
+    private fun scheduleConfirm(app: AppRules) {
+        if (pendingConfirm != null) return
+        val r = Runnable {
+            pendingConfirm = null
+            arrivals.afterConfirm(lookAgain(app), app.packageName)?.let { scheduleClosingLook(app, it) }
+        }
+        pendingConfirm = r
+        main.postDelayed(r, ArrivalGate.CONFIRM_MS)
+    }
+
+    /** One look after the visit's window: no look waits any more, so a feed still there is closed now. */
+    private fun scheduleClosingLook(app: AppRules, delayMs: Long) {
+        if (pendingClosingLook != null) return
+        val r = Runnable {
+            pendingClosingLook = null
+            lookAgain(app)
+        }
+        pendingClosingLook = r
+        main.postDelayed(r, delayMs)
+    }
+
+    /** A timed look at [app] only; starts the ladder if its feed is there. True when it found the feed. */
+    private fun lookAgain(app: AppRules): Boolean {
+        val p = plan
+        if (p == null || !p.active || !screenUsable()) return false
+        val look = NodeFacts.look(this) { pkg -> if (pkg == app.packageName && ServiceConfig.mayRead(p, pkg)) app else null }
+        val snapshot = (look as? NodeFacts.Look.Read)?.snapshot ?: return false
+        val verdict = rules.evaluate(snapshot) ?: return false
+        val ladder = ladders.getOrPut(app.packageName) { LeaveLadder(SystemClock::elapsedRealtime) }
+        val surface = verdict.app.surface(verdict.surfaceId)
+        perform(verdict.app, surface, ladder, ladder.onFeedSeen(surface.leave))
+        return true
     }
 
     private fun perform(app: AppRules, surface: Surface, ladder: LeaveLadder, step: LadderStep) {
@@ -169,9 +223,14 @@ class FeedService : AccessibilityService() {
     private fun cancelTimers() {
         pendingCheck?.let { main.removeCallbacks(it) }
         pendingRecheck?.let { main.removeCallbacks(it) }
+        pendingConfirm?.let { main.removeCallbacks(it) }
+        pendingClosingLook?.let { main.removeCallbacks(it) }
         pendingCheck = null
         pendingRecheck = null
+        pendingConfirm = null
+        pendingClosingLook = null
         throttle.clear()
+        arrivals.clear()
     }
 
     /** The bridge's "Turn StopScroll off": Android's own way for a service to switch itself off. */

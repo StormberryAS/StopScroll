@@ -28,6 +28,14 @@ import org.json.JSONObject
  * `"firstClickable"` (TabPick.kt): YouTube Music's Home tab, and no tab while Home is the selected
  * tab, so the press never lands on the Samples tab. A schema 2 reader refuses both.
  *
+ * Schema 4 (0.0.5, fixes only): two optional keys, both read strictly (a JSON true or false, a whole
+ * number; a string or a fraction is refused). A surface may say `"confirmOnArrival": true`: a feed
+ * seen at the start of a visit is looked at again before anything is pressed (ArrivalGate.kt; only
+ * YouTube's Shorts, O2). An app may say `"noticeLiftDp"`, 0 to 160: StopScroll's on-screen message
+ * sits that much higher in that app (Notice.kt; YouTube Music, 84, so the message no longer covers
+ * the mini player's song title and artist, D2). Absent, they are false and 0. A schema 3 reader
+ * refuses the file.
+ *
  * Fail open: a screen no rule matches is allowed. A wrong block is worse than a missed feed.
  */
 
@@ -91,6 +99,8 @@ data class Surface(
     val otherTab: OtherTab?,
     /** How the ladder leaves this surface (schema 3); Back first unless the rule says otherwise. */
     val leave: LeaveOrder = LeaveOrder.BACK_FIRST,
+    /** A feed seen at the start of a visit is confirmed before the ladder starts (schema 4, ArrivalGate). */
+    val confirmOnArrival: Boolean = false,
 )
 
 data class VerifiedOn(
@@ -108,6 +118,8 @@ data class AppRules(
     val feedName: String,
     val surfaces: List<Surface>,
     val verifiedOn: List<VerifiedOn>,
+    /** How much higher StopScroll's message sits in this app, in dp (schema 4; 0 when absent). */
+    val noticeLiftDp: Int = 0,
 ) {
     /** The surface a verdict named. */
     fun surface(id: String): Surface = surfaces.first { it.id == id }
@@ -162,7 +174,10 @@ data class ScreenRules(
     }
 
     companion object {
-        const val SCHEMA = 3
+        const val SCHEMA = 4
+
+        /** The highest noticeLiftDp a rule may ask for (schema 4). */
+        const val MAX_NOTICE_LIFT_DP = 160
         private val ID = Regex("^[A-Za-z0-9_]{1,80}$")
         /** A Compose test tag: a letter first, then letters, digits, underscores or hyphens. */
         private val TAG = Regex("^[A-Za-z][A-Za-z0-9_-]{0,79}$")
@@ -213,7 +228,10 @@ data class ScreenRules(
         }
 
         private fun parseApp(o: JSONObject): AppRules {
-            keys(o, "app", setOf("id", "package", "name", "feedName", "surfaces", "verifiedOn"))
+            keys(
+                o, "app", setOf("id", "package", "name", "feedName", "surfaces", "verifiedOn", "noticeLiftDp"),
+                required = setOf("id", "package", "name", "feedName", "surfaces", "verifiedOn"),
+            )
             val pkg = o.getString("package")
             require(PACKAGE.matches(pkg)) { "not a package name: $pkg" }
             val s = o.getJSONArray("surfaces")
@@ -226,11 +244,14 @@ data class ScreenRules(
                 VerifiedOn(r.getString("device"), r.getString("android"), r.getString("appVersionName"), r.getLong("appVersionCode"), r.getString("date"))
             }
             require(verified.isNotEmpty()) { "$pkg has no verifiedOn record" }
-            return AppRules(o.getString("id"), pkg, o.getString("name"), o.getString("feedName"), surfaces, verified)
+            // Strict: a JSON whole number only. org.json's getInt would also take 2.5 (as 2) or "76".
+            val lift = if (o.has("noticeLiftDp")) (o.get("noticeLiftDp") as? Int ?: throw IllegalArgumentException("$pkg: noticeLiftDp must be a whole number")) else 0
+            require(lift in 0..MAX_NOTICE_LIFT_DP) { "$pkg: noticeLiftDp $lift is outside 0 to $MAX_NOTICE_LIFT_DP" }
+            return AppRules(o.getString("id"), pkg, o.getString("name"), o.getString("feedName"), surfaces, verified, lift)
         }
 
         private fun parseSurface(o: JSONObject): Surface {
-            keys(o, "surface", setOf("id", "match", "exclude", "otherTab", "leave"), required = setOf("id", "match", "exclude"))
+            keys(o, "surface", setOf("id", "match", "exclude", "otherTab", "leave", "confirmOnArrival"), required = setOf("id", "match", "exclude"))
             val ex = o.getJSONArray("exclude")
             val tab = o.optJSONObject("otherTab")?.let {
                 keys(it, "otherTab", setOf("parentId", "child"))
@@ -244,7 +265,9 @@ data class ScreenRules(
                 else -> throw IllegalArgumentException("leave '$l' is not supported")
             }
             require(leave != LeaveOrder.OTHER_TAB_FIRST || tab != null) { "leave otherTabFirst needs an otherTab" }
-            return Surface(o.getString("id"), parseSelector(o.getJSONObject("match")), (0 until ex.length()).map { parseSelector(ex.getJSONObject(it)) }, tab, leave)
+            // Strict: a JSON true or false only. org.json's getBoolean would also take the string "true".
+            val confirm = if (o.has("confirmOnArrival")) (o.get("confirmOnArrival") as? Boolean ?: throw IllegalArgumentException("confirmOnArrival must be true or false")) else false
+            return Surface(o.getString("id"), parseSelector(o.getJSONObject("match")), (0 until ex.length()).map { parseSelector(ex.getJSONObject(it)) }, tab, leave, confirm)
         }
 
         private fun parseSelector(o: JSONObject): Selector {

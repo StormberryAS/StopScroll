@@ -3,14 +3,15 @@
      stage 1 part one scope (YouTube only) from spec 12.4. 0.0.2 (30 October 2026) adds Instagram:
      service_description is spec 12.4's stage 1 wording, approved by Marcos on 30 October 2026. 0.0.3 (31 October 2026)
      adds X; approved in DESIGN.md of 2026-10-31. 0.0.4 (31 October 2026) adds YouTube Music; approved in
-     DESIGN.md of 2026-10-31. British English, no em dashes. -->
+     DESIGN.md of 2026-10-31. 0.0.5 (7 December 2026) lists the apps as YouTube, YouTube Music, Instagram
+     and X (ORDER-1); final when written (DESIGN-005.md). British English, no em dashes. -->
 <resources>
     <string name="app_name">StopScroll</string>
-    <!-- Android's own Accessibility settings page shows this. Spec 12.4's form (YouTube, Instagram, X and YouTube Music since 0.0.4). -->
-    <string name="service_description">Closes the short-video feeds in YouTube, Instagram, X and YouTube Music. Watches only those four apps. No internet access.</string>
-    <!-- %1$s is the feed name from the rules, for example YouTube Shorts, Instagram Reels, the X video feed or YouTube Music Samples. -->
+    <!-- Android's own Accessibility settings page shows this. Spec 12.4's form (four apps since 0.0.4, in the ORDER-1 order since 0.0.5). -->
+    <string name="service_description">Closes the short-video feeds in YouTube, YouTube Music, Instagram and X. Watches only those four apps. No internet access.</string>
+    <!-- %1$s is the feed name from the rules, for example YouTube Shorts, YouTube Music Samples, Instagram Reels or the X video feed. -->
     <string name="toast_closed">StopScroll closed %1$s</string>
-    <!-- %1$s is the app name, for example YouTube, Instagram, X or YouTube Music. -->
+    <!-- %1$s is the app name, for example YouTube, YouTube Music, Instagram or X. -->
     <string name="toast_paused">StopScroll paused for 30 seconds in %1$s. If this keeps happening, please tell us.</string>
     <string name="webview_too_old">This phone\'s WebView is too old for StopScroll\'s settings screen. Update Android System WebView and open StopScroll again.</string>
     <string name="no_app_for_link">No app on this phone can open that.</string>

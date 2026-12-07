@@ -2,6 +2,18 @@
 
 StopScroll for Android, newest first. The release text of each version, which GitHub Releases and Zapstore show, is in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
 
+## 0.0.5 (versionCode 5)
+
+StopScroll 0.0.5 brings fixes only and adds nothing new. It watches the same four apps, now listed as YouTube, YouTube Music, Instagram and X.
+
+- YouTube, at start-up: on 1 November 2026, YouTube opened from the launcher showed StopScroll's message on its loading screen with no Shorts in view; on 31 October 2026 one close was counted in the same way when YouTube opened from the launcher, with no record of the screen. Now, at the start of a visit to YouTube (its first screen change after 30 seconds with none, or after the screen was off: it has just come back to the front, or nothing on its screen has moved), StopScroll waits 1.2 seconds after it first sees Shorts in the visit's first 2 seconds and looks again before it presses anything. A screen that YouTube shows only for a moment while it opens is left alone; a Shorts screen that stays is closed as before, with the same message and count. If that second look comes within the first 2 seconds and finds nothing, StopScroll looks once more just after them. So a real Shorts screen is closed at the latest about 3.2 seconds into the visit, even if YouTube sends no further change. The cause is not proven; this is a guard. The rule says this with `"confirmOnArrival": true` on YouTube's Shorts surface; YouTube Music, Instagram and X do not wait.
+- YouTube Music, the message: the 2-second message now sits 84 dp higher in YouTube Music, above the mini player, so the song title and the artist stay readable. The rule says this with `"noticeLiftDp": 84`. In YouTube, Instagram and X the message stays where it was.
+- YouTube Music, the texts: on YouTube Music 9.47, checked on 7 December 2026, there was no Samples tab and the Samples link opened Home; Samples opened from the Samples button on album and artist pages, and StopScroll closes it there as before. The rules for the Samples tab and the link stay, for the versions that still have them, and the texts no longer say that every version has them. The texts also no longer promise that you always stay in YouTube Music: if you opened Samples from a link, Back can take you to the app the link came from.
+- The rules file is schema 4 (the two new keys above, both optional and read strictly), and it records the phone check of 7 December 2026 (YouTube 21.47, YouTube Music 9.47, Instagram 457, X 12.49).
+- The disclosure lists the apps and their feeds in the new order, and its YouTube Music sentence now says "on a Samples tab, in the versions that have one". What StopScroll reads, presses and keeps is unchanged, so the disclosure's version stays 2: an agreement you gave before still counts, and after the update from 0.0.4 there is nothing new to agree to. After the update from 0.0.3, YouTube Music waits until you agree, as in 0.0.4; from 0.0.2, YouTube Music and X wait; an agreement from 0.0.1 still does not count.
+- The store description, the screenshots and this release's note are the same on Zapstore and Google Play.
+- Google Play edition: versionName 0.0.5, versionCode 1005.
+
 ## 0.0.4 (versionCode 4)
 
 StopScroll now closes YouTube Music's Samples too, the feed of short video clips of songs, and leaves the rest of YouTube Music working: Home, Explore, the library, search, albums, artists, playlists, songs, music videos and the player.

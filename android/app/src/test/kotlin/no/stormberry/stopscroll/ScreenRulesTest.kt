@@ -22,8 +22,8 @@ class ScreenRulesTest {
     private val everyFixture get() = fixtures + igFixtures + xFixtures + ytmFixtures
 
     @Test fun theRulesFileParsesAndCoversYouTubeInstagramXAndYouTubeMusicOnly() {
-        assertEquals(3, rules.schema)
-        assertEquals(listOf(yt, IG, X, YTM), rules.packages)
+        assertEquals(4, rules.schema)
+        assertEquals("ORDER-1 (0.0.5)", listOf(yt, YTM, IG, X), rules.packages)
         assertEquals(emptySet<String>(), rules.app(YTM)!!.referencedTags)
         assertEquals(setOf("reel_recycler", "reel_watch_player", "reel_player_page_container", "player_page"), rules.app(YTM)!!.referencedIds)
         assertEquals(emptySet<String>(), rules.app(yt)!!.referencedTags)
@@ -108,7 +108,7 @@ class ScreenRulesTest {
 
     @Test fun excludesWinOverAMatch() {
         val r = ScreenRules.parse(
-            """{"schema":3,"rulesVersion":"t","date":"2026-10-29","apps":[{"id":"x","package":"com.example.x","name":"X","feedName":"X feed",
+            """{"schema":4,"rulesVersion":"t","date":"2026-10-29","apps":[{"id":"x","package":"com.example.x","name":"X","feedName":"X feed",
                "surfaces":[{"id":"feed","match":{"node":{"id":"feed"}},"exclude":[{"node":{"id":"chat"}}]}],
                "verifiedOn":[{"device":"d","android":"17","appVersionName":"1","appVersionCode":1,"date":"2026-10-29","how":"h"}]}]}""",
         )
@@ -120,9 +120,10 @@ class ScreenRulesTest {
     @Test fun theParserRefusesWhatItDoesNotKnow() {
         val ok = Repo.file("rules/screen-rules.json").readText()
         assertThrows(IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace("\"minHeight\"", "\"minHieght\"")) }
-        assertThrows(IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace("\"schema\": 3", "\"schema\": 1")) }
-        assertThrows(IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace("\"schema\": 3", "\"schema\": 2")) }
-        assertThrows(IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace("\"schema\": 3", "\"schema\": 4")) }
+        assertTrue(ok.contains("\"schema\": 4"))
+        for (other in listOf(1, 2, 3, 5)) {
+            assertThrows("schema $other", IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace("\"schema\": 4", "\"schema\": $other")) }
+        }
         // A tag is a plain name: no package, no colon, no wildcard; a view ID never takes a hyphen.
         assertThrows(IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace("\"VideoTab\"", "\"com.twitter.android:id/VideoTab\"")) }
         assertThrows(IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace("\"VideoTab\"", "\"Video*\"")) }
@@ -131,7 +132,7 @@ class ScreenRulesTest {
         assertThrows(IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace("\"any\"", "\"some\"")) }
         assertThrows(IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace("reel_watch_player", "reel_*")) }
         assertThrows(IllegalArgumentException::class.java) {
-            ScreenRules.parse("""{"schema":3,"rulesVersion":"t","date":"2026-10-29","apps":[]}""")
+            ScreenRules.parse("""{"schema":4,"rulesVersion":"t","date":"2026-10-29","apps":[]}""")
         }
     }
 
@@ -611,6 +612,56 @@ class ScreenRulesTest {
 
     private fun pick(root: Tab, way: String): Tab? =
         TabPick.pick(root, way, NodeFacts.TAB_DEPTH, { it.kids.size }, { n, i -> n.kids.getOrNull(i) }, { it.clickable }, { it.visible })
+
+    // SCHEMA-4 (0.0.5): two optional keys, read strictly. org.json's getters would take the string "true"
+    // for a boolean and 2.5 or "76" for a number (review finding 3), so the parser checks the JSON type.
+
+    @Test fun onlyYouTubesShortsConfirmOnArrival() {
+        val confirming = rules.apps.flatMap { a -> a.surfaces.filter { it.confirmOnArrival }.map { a.packageName to it.id } }
+        assertEquals(listOf(yt to "shorts"), confirming)
+    }
+
+    @Test fun onlyYouTubeMusicLiftsTheMessage() {
+        assertEquals(mapOf(yt to 0, YTM to 84, IG to 0, X to 0), rules.apps.associate { it.packageName to it.noticeLiftDp })
+    }
+
+    @Test fun confirmOnArrivalIsParsedStrictly() {
+        val ok = Repo.file("rules/screen-rules.json").readText()
+        val key = "\"confirmOnArrival\": true"
+        assertTrue(ok.contains(key))
+        assertEquals(false, ScreenRules.parse(ok.replace(key, "\"confirmOnArrival\": false")).app(yt)!!.surfaces.single().confirmOnArrival)
+        // Absent: false (the key is optional).
+        val noKey = ok.replace(",\n          $key", "")
+        assertTrue(noKey != ok)
+        assertEquals(false, ScreenRules.parse(noKey).app(yt)!!.surfaces.single().confirmOnArrival)
+        for (bad in listOf("\"confirmOnArrival\": \"true\"", "\"confirmOnArrival\": 1", "\"confirmOnArrival\": null", "\"confirmOnArival\": true", "\"ConfirmOnArrival\": true")) {
+            assertThrows(bad, IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace(key, bad)) }
+        }
+        // A surface key, not an app key.
+        assertThrows(IllegalArgumentException::class.java) {
+            ScreenRules.parse(ok.replace("\"feedName\": \"YouTube Shorts\",", "\"feedName\": \"YouTube Shorts\",\n      $key,"))
+        }
+    }
+
+    @Test fun noticeLiftDpIsParsedStrictly() {
+        val ok = Repo.file("rules/screen-rules.json").readText()
+        val key = "\"noticeLiftDp\": 84,"
+        assertTrue(ok.contains(key))
+        for (fine in listOf(0, 1, 76, 160)) {
+            assertEquals(fine, ScreenRules.parse(ok.replace(key, "\"noticeLiftDp\": $fine,")).app(YTM)!!.noticeLiftDp)
+        }
+        // Absent: 0 (the key is optional; YouTube, Instagram and X have none).
+        val noKey = ok.replace("\n      $key", "")
+        assertTrue(noKey != ok)
+        assertEquals(0, ScreenRules.parse(noKey).app(YTM)!!.noticeLiftDp)
+        for (bad in listOf("-1", "161", "2.5", "76.0", "\"76\"", "true", "null", "1e2")) {
+            assertThrows(bad, IllegalArgumentException::class.java) { ScreenRules.parse(ok.replace(key, "\"noticeLiftDp\": $bad,")) }
+        }
+        // An app key, not a surface key.
+        assertThrows(IllegalArgumentException::class.java) {
+            ScreenRules.parse(ok.replace("\"leave\": \"otherTabFirst\"", "\"leave\": \"otherTabFirst\",\n          \"noticeLiftDp\": 76"))
+        }
+    }
 }
 
 /** A tiny tree for the TabPick tests. */

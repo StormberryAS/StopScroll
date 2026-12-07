@@ -22,7 +22,9 @@ import android.widget.TextView
  *     the focus, and Back still goes to the app below. Android treats an Accessibility overlay as a
  *     trusted overlay, so taps on the app below pass through it too.
  *   - Placed like a Toast: bottom centre, [NoticeStyle.BOTTOM_GAP_DP] above the navigation bar,
- *     Android's Toast animation. The window asks Android to fit no insets (fitInsetsTypes 0), so its
+ *     plus the app's lift from the rules (`noticeLiftDp`, 0.0.5: YouTube Music 84 dp, so the card
+ *     sits above its mini player; 0 elsewhere; NoticeStyle.bottomOffsetPx), Android's Toast
+ *     animation. The window asks Android to fit no insets (fitInsetsTypes 0), so its
  *     frame ends at the bottom of the screen on every Android version, and the navigation bar's
  *     height is added to y here (decision P1 of 0.0.3). Without that the card covered the top of the
  *     apps' tab bars (seen on Android 16 and 17, where Android applied no inset to this overlay); with
@@ -41,6 +43,8 @@ class NoticeWindow(private val service: AccessibilityService, private val main: 
     private val slot = NoticeSlot(SystemClock::uptimeMillis)
     private var view: TextView? = null
     private var drawnFor: Look? = null
+    /** The lift of the message on screen (its request's liftDp); kept for a redraw. */
+    private var liftDp = 0
     private val timer = Runnable { onTimer() }
 
     /** What the card's look depends on: the theme, the font scale and the screen width and density. */
@@ -56,7 +60,10 @@ class NoticeWindow(private val service: AccessibilityService, private val main: 
     fun show(request: NoticeRequest) {
         val message = service.getString(request.kind.stringRes, request.name)
         val change = slot.show(message, request.kind.durationMs(::recommendedMs))
-        if (change == NoticeSlot.Change.DRAW) draw(announce = true)
+        if (change == NoticeSlot.Change.DRAW) {
+            liftDp = request.liftDp
+            draw(announce = true)
+        }
         schedule()
     }
 
@@ -77,6 +84,7 @@ class NoticeWindow(private val service: AccessibilityService, private val main: 
         slot.clear()
         remove(immediate = true)
         drawnFor = null
+        liftDp = 0
     }
 
     private fun schedule() {
@@ -159,7 +167,7 @@ class NoticeWindow(private val service: AccessibilityService, private val main: 
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = navBar + (NoticeStyle.BOTTOM_GAP_DP * density + 0.5f).toInt()
+            y = NoticeStyle.bottomOffsetPx(navBar, density, liftDp)
             windowAnimations = if (animate) android.R.style.Animation_Toast else 0
             // No inset fitting by Android, on any version: y above is the only inset, so the card sits
             // the same distance above the navigation bar's place, even while an app hides the bar.

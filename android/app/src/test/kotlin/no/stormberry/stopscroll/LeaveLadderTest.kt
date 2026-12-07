@@ -7,7 +7,8 @@ import org.junit.Test
 
 /**
  * The leave sequence and the loop guard, with an injected clock (spec 6.5, review F4). Two orders
- * since 0.0.4: Back first (YouTube, Instagram, X) and the tab first (YouTube Music's Samples).
+ * since 0.0.4: Back first (YouTube, Instagram, X) and the tab first (YouTube Music's Samples). The
+ * arrival gate of 0.0.5 (ArrivalGateTest) only decides when a run starts; the ladder is unchanged.
  */
 class LeaveLadderTest {
     private var t = 1_000_000L

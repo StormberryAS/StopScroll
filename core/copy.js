@@ -7,9 +7,9 @@ export const text = {
     statusOn: 'StopScroll is on.',
     introTitle: 'What StopScroll does',
     introBody: [
-        'StopScroll closes the endless short-video feeds in the YouTube, Instagram, X and YouTube Music apps and leaves the rest of each app working. When the Shorts or Reels player opens, StopScroll presses Back for you. Search, subscriptions, normal videos, Stories, messages and profiles keep working. A Reel someone sends you in a message is closed too.',
+        'StopScroll closes the endless short-video feeds in the YouTube, YouTube Music, Instagram and X apps and leaves the rest of each app working. When the Shorts or Reels player opens, StopScroll presses Back for you. Search, subscriptions, normal videos, Stories, messages and profiles keep working. A Reel someone sends you in a message is closed too.',
+        'In YouTube Music, the feed is Samples, short video clips of songs where you swipe up for the next one. StopScroll closes it from the Samples button on album and artist pages, and, in the versions that still have them, on the Samples tab and from a link. It leaves Samples by pressing the app’s Home tab, or Back when the Home tab is already selected. In most cases you stay in YouTube Music and your music can carry on. If you opened Samples from a link, Back can take you to the app the link came from. Songs, albums, playlists, music videos and the player keep working.',
         'In X, the feed is the full-screen video viewer, where you swipe up for the next video. X opens it when you tap a video in the timeline, a post, search or a profile, so StopScroll closes it there too. Videos still play in the timeline, in posts and in search.',
-        'In YouTube Music, the feed is Samples, the short video clips of songs where you swipe up for the next one. StopScroll closes it on the Samples tab, from the Samples button on an album or artist page, and from a link. It leaves Samples by pressing the app’s Home tab, or Back when the Home tab is already selected, so you stay in YouTube Music and the music you were playing can carry on. Songs, albums, playlists, music videos and the player keep working.',
         'No ads, no account, no server calls. StopScroll has no internet permission at all, so it never contacts a server, ours or anyone else’s.',
         'StopScroll is not an accessibility tool and not parental control: you can turn it off at any time.',
     ],
@@ -20,11 +20,11 @@ export const text = {
         { lead: null, body: 'To find the short-video feeds, StopScroll uses Android’s Accessibility Service.' },
         {
             lead: 'What it looks at.',
-            body: `Only while you are in ${apps}. It reads the names and positions of the parts of the screen to see whether a short-video feed is open: the Shorts or Reels player, X’s full-screen video viewer or YouTube Music’s Samples. It does not read the words on your screen: not your messages, captions, passwords or anything you type.`,
+            body: `Only while you are in ${apps}. It reads the names and positions of the parts of the screen to see whether a short-video feed is open: the Shorts player, YouTube Music’s Samples, the Reels player or X’s full-screen video viewer. It does not read the words on your screen: not your messages, captions, passwords or anything you type.`,
         },
         {
             lead: 'What it does.',
-            body: 'When a feed you chose to block opens, StopScroll presses Back for you, twice if needed. If that does not leave the feed, it presses one tab in the same app where there is one, then Home. In YouTube Music it presses the app’s Home tab first, because on the Samples tab Back would close YouTube Music and leave your music paused (when the Home tab is already selected, it presses Back first); Back, the tab again and Home follow only if needed. It presses nothing else.',
+            body: 'When a feed you chose to block opens, StopScroll presses Back for you, twice if needed. If that does not leave the feed, it presses one tab in the same app where there is one, then Home. In YouTube Music it presses the app’s Home tab first, because on a Samples tab, in the versions that have one, Back would close YouTube Music and leave your music paused (when the Home tab is already selected, it presses Back first); Back, the tab again and Home follow only if needed. It presses nothing else.',
         },
         {
             lead: 'What it keeps.',

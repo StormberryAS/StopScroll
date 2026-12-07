@@ -11,9 +11,10 @@ package no.stormberry.stopscroll
  *   step 4  only after a tab press: another 700 ms, still there: Home (the tab can be the one
  *           already selected, which may do nothing)
  *
- *   OTHER TAB FIRST (YouTube Music's Samples, YTM-LEAVE-1 a of 31 October 2026: on the Samples tab
- *   Back closes YouTube Music and leaves the user's music paused; the Home tab closes Samples inside
- *   the app and the music carries on)
+ *   OTHER TAB FIRST (YouTube Music's Samples, YTM-LEAVE-1 a of 31 October 2026: on the Samples tab,
+ *   in the versions that have one, Back closes YouTube Music and leaves the user's music paused; the
+ *   Home tab closes Samples inside the app and the music carries on. YouTube Music 9.47, checked on
+ *   7 December 2026, showed no Samples tab; there Samples opened from album and artist pages)
  *   step 1  the feed is recognised: the rule's tab; if it cannot be found, Back
  *   step 2  700 ms later, still there: Back (it closes a panel that took the tab press)
  *   step 3  another 700 ms, still there: the rule's tab again; if it cannot be found, Home

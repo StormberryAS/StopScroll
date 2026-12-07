@@ -167,6 +167,57 @@ test('the tab-first order uses the same three actions and the run\'s own surface
   assert.match(read('android/app/src/main/kotlin/no/stormberry/stopscroll/NodeFacts.kt'), /const val TAB_DEPTH = 2\n/);
 });
 
+// The arrival gate (0.0.5, O2): a pure decision, and in FeedService only timing. The confirming look and the
+// closing look use the very look the ladder's recheck uses (this app only, the window check first), start
+// the very same ladder, and press, read and ask for nothing new; the press, read and cache guards above
+// still pass unchanged. ArrivalGateTest runs the decision itself; these pins cover the wiring only.
+test('the confirming look waits and presses nothing new', () => {
+  const ag = kotlin.find((f) => f.path.endsWith('/ArrivalGate.kt'))?.code ?? '';
+  assert.ok(ag.length > 0, 'ArrivalGate.kt is there');
+  assert.doesNotMatch(ag, /^import /m, 'ArrivalGate.kt imports nothing: no Android type');
+  assert.doesNotMatch(ag, /android\.|AccessibilityNodeInfo|performAction|performGlobalAction|NodeFacts/);
+  assert.match(ag, /fun firstLook\(confirmOnArrival: Boolean, ladderRunning: Boolean, pkg: String\): FirstLook =\n\s*if \(confirmOnArrival && !ladderRunning && inWindow\(pkg\)\) FirstLook\.CONFIRM else FirstLook\.ACT/);
+  const svc = kotlin.find((f) => f.path.endsWith('FeedService.kt'))?.code ?? '';
+  // Every event that passes the filter is counted before any check runs for it.
+  assert.match(svc, /if \(!ServiceConfig\.mayRead\(p, from\)\) return\n\s*if \(from != null\) arrivals\.onEvent\(from\)\n\s*val delay = throttle\.delayFor/);
+  assert.match(svc, /if \(arrivals\.firstLook\(surface\.confirmOnArrival, ladder\.isRunning\(\), pkg\) == ArrivalGate\.FirstLook\.CONFIRM\) \{\n\s*scheduleConfirm\(verdict\.app\)\n\s*return\n\s*\}/);
+  assert.match(svc, /private fun scheduleConfirm\(app: AppRules\) \{\n\s*if \(pendingConfirm != null\) return/);
+  assert.match(svc, /private fun scheduleClosingLook\(app: AppRules, delayMs: Long\) \{\n\s*if \(pendingClosingLook != null\) return/);
+  // The decision after the confirming look is ArrivalGate.afterConfirm (run in ArrivalGateTest); the
+  // runnable does nothing else (review 0.0.5, finding 3).
+  assert.match(ag, /fun afterConfirm\(found: Boolean, pkg: String\): Long\? =\n\s*if \(!found && msLeft\(pkg\) > 0\) closingLookInMs\(pkg\) else null/);
+  assert.match(svc, /val r = Runnable \{\n\s*pendingConfirm = null\n\s*arrivals\.afterConfirm\(lookAgain\(app\), app\.packageName\)\?\.let \{ scheduleClosingLook\(app, it\) \}\n\s*\}/);
+  assert.equal([...svc.matchAll(/scheduleClosingLook\(/g)].length, 2, 'one caller: the confirming look');
+  assert.match(svc, /main\.postDelayed\(r, ArrivalGate\.CONFIRM_MS\)/);
+  const closing = svc.slice(svc.indexOf('private fun scheduleClosingLook('), svc.indexOf('private fun lookAgain('));
+  assert.match(closing, /main\.postDelayed\(r, delayMs\)/);
+  // The timed looks read only the app they are for, through NodeFacts.look, and start the same ladder.
+  const again = svc.slice(svc.indexOf('private fun lookAgain('), svc.indexOf('private fun perform('));
+  assert.ok(again.length > 0);
+  assert.match(again, /NodeFacts\.look\(this\) \{ pkg -> if \(pkg == app\.packageName && ServiceConfig\.mayRead\(p, pkg\)\) app else null \}/);
+  assert.match(again, /perform\(verdict\.app, surface, ladder, ladder\.onFeedSeen\(surface\.leave\)\)/);
+  assert.match(again, /if \(p == null \|\| !p\.active \|\| !screenUsable\(\)\) return false/);
+  // Screen off, a plan that is not active and the service stopping drop both looks and forget every visit.
+  const cancel = svc.slice(svc.indexOf('private fun cancelTimers('), svc.indexOf('fun turnOff('));
+  for (const re of [/pendingConfirm\?\.let \{ main\.removeCallbacks\(it\) \}/, /pendingClosingLook\?\.let \{ main\.removeCallbacks\(it\) \}/, /pendingConfirm = null/, /pendingClosingLook = null/, /arrivals\.clear\(\)/]) {
+    assert.match(cancel, re);
+  }
+});
+
+// D2 (0.0.5): the window really uses the app's lift. NoticeTest pins Notices.forStep(...).liftDp and the
+// arithmetic of NoticeStyle.bottomOffsetPx; this pins that NoticeWindow takes the lift from the request
+// it draws, places the card with it, and drops it when the card goes (review 0.0.5, finding 2).
+test('the message window places the card with the request\'s lift', () => {
+  const nw = kotlin.find((f) => f.path.endsWith('/NoticeWindow.kt'))?.code ?? '';
+  assert.ok(nw.length > 0, 'NoticeWindow.kt is there');
+  assert.match(nw, /if \(change == NoticeSlot\.Change\.DRAW\) \{\n\s*liftDp = request\.liftDp\n\s*draw\(announce = true\)\n\s*\}/);
+  const hide = nw.slice(nw.indexOf('fun hide('), nw.indexOf('private fun schedule('));
+  assert.match(hide, /\n\s*liftDp = 0\n/);
+  assert.equal([...nw.matchAll(/\n\s*liftDp = /g)].length, 2, 'set in show() for a new card, reset in hide(), nowhere else');
+  assert.match(nw, /\n\s*y = NoticeStyle\.bottomOffsetPx\(navBar, density, liftDp\)\n/);
+  assert.equal([...nw.matchAll(/\n\s*y = /g)].length, 1, 'no other y for the card');
+});
+
 test('the package list is never rebuilt: no new AccessibilityServiceInfo, no empty or null list', () => {
   assert.deepEqual(only(/AccessibilityServiceInfo\s*\(/), []);
   assert.deepEqual(only(/packageNames\s*=\s*(?:null|emptyArray|arrayOf\(\s*\))/), []);
@@ -191,16 +242,16 @@ test('the manifest asks for nothing; expected-permissions.txt holds the package 
   assert.doesNotMatch(m, /<permission\b(?![^>]*tools:node="remove")/);
 });
 
-test('the service configuration: YouTube, Instagram, X and YouTube Music only, notificationTimeout 0, window content, not a tool', () => {
+test('the service configuration: YouTube, YouTube Music, Instagram and X only, notificationTimeout 0, window content, not a tool', () => {
   const x = read('android/app/src/main/res/xml/accessibility_service_config.xml').replace(/<!--[\s\S]*?-->/g, '');
-  assert.match(x, /android:packageNames="com\.google\.android\.youtube,com\.instagram\.android,com\.twitter\.android,com\.google\.android\.apps\.youtube\.music"/);
+  assert.match(x, /android:packageNames="com\.google\.android\.youtube,com\.google\.android\.apps\.youtube\.music,com\.instagram\.android,com\.twitter\.android"/);
   assert.match(x, /android:notificationTimeout="0"/);
   assert.match(x, /android:canRetrieveWindowContent="true"/);
   assert.match(x, /android:isAccessibilityTool="false"/);
   assert.match(x, /android:accessibilityFlags="flagReportViewIds"/);
   assert.doesNotMatch(x, /canPerformGestures|canTakeScreenshot|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews|flagRequestFilterKeyEvents/);
   const rules = JSON.parse(read('rules/screen-rules.json')) as { apps: { package: string }[] };
-  assert.deepEqual(rules.apps.map((a) => a.package), ['com.google.android.youtube', 'com.instagram.android', 'com.twitter.android', 'com.google.android.apps.youtube.music'], 'the rules and the service list agree');
+  assert.deepEqual(rules.apps.map((a) => a.package), ['com.google.android.youtube', 'com.google.android.apps.youtube.music', 'com.instagram.android', 'com.twitter.android'], 'the rules and the service list agree');
 });
 
 // Per-app consent (UPG-2, 0.0.3): the service's plan and the bridge use the apps the consent covers,

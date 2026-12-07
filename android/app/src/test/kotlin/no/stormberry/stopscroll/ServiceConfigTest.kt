@@ -43,7 +43,7 @@ class ServiceConfigTest {
     }
 
     @Test fun noCombinationEverGivesAnEmptyListAPackageOutsideTheWatchedOnesOrAnUnagreedApp() {
-        val four = listOf(yt, "com.instagram.android", "com.twitter.android", "com.google.android.apps.youtube.music")
+        val four = listOf(yt, "com.google.android.apps.youtube.music", "com.instagram.android", "com.twitter.android")
         assertEquals(four, Repo.rules.packages)
         val choices = listOf<Mode?>(null) + Mode.entries
         // Every subset of the four as the agreed apps.
@@ -71,7 +71,7 @@ class ServiceConfigTest {
         val ig = "com.instagram.android"
         val x = "com.twitter.android"
         val ytm = "com.google.android.apps.youtube.music"
-        val four = listOf(yt, ig, x, ytm)
+        val four = listOf(yt, ytm, ig, x)
         assertEquals(four, Repo.rules.packages)
         val onlyYtm = ServiceConfig.plan(four, mapOf(yt to Mode.OFF, ig to Mode.OFF, x to Mode.OFF, ytm to Mode.ALWAYS), four)
         assertEquals(listOf(ytm), onlyYtm.packages)
